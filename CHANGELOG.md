@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.4](https://github.com/AtaCanYmc/resmi-gazete-cli/compare/v0.1.3...v0.1.4) (2026-12-06)
+
+
+### Features
+
+* **docs:** add AGENTS.md for project overview and setup instructions ([ba44996](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/ba449962ee49ea55e774dce20371644248965a6f))
+
+
+### Documentation
+
+* add VHS demo tape and demo GIF to README ([ca79382](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/ca79382b21f98d6dd98217f621d91d0aaddb69d3))
+* upgrade Mermaid diagrams to branded SVG diagrams ([dfb347f](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/dfb347fbae3b636dcea359e3ca13a2b92979d165))
+
 ## [0.1.3](https://github.com/AtaCanYmc/resmi-gazete-cli/compare/v0.1.2...v0.1.3) (2026-11-18)
 
 
