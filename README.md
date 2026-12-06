@@ -34,6 +34,12 @@
   </p>
 </div>
 
+<br />
+
+<div align="center">
+  <img src="assets/demo.gif" alt="Resmi Gazete CLI Demo" width="900" />
+</div>
+
 ---
 
 ## İçindekiler
@@ -341,6 +347,9 @@ resmi-gazete-cli/
 ├── .release-please-manifest.json      # Sürüm takip manifestosu
 ├── Formula/                           # Homebrew tap formülü
 │   └── resmi-gazete-cli.rb            # Homebrew kurulum reçetesi
+├── assets/                            # Tanıtım ve demo medyaları
+│   ├── demo.gif                       # CLI kullanım demosu (VHS)
+│   └── demo.tape                      # VHS demo kayıt senaryosu
 ├── docs/                              # Detaylı teknik kılavuzlar
 │   ├── index.md                       # Dokümantasyon indeksi ve sistem mimarisi
 │   ├── cli.md                         # CLI komut referansı (daily, search)
