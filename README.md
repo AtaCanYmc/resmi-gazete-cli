@@ -90,32 +90,9 @@ Detaylı kullanım ve entegrasyon kılavuzları `docs/` dizini altında toplanm�
 
 Sistem bileşenleri ve katmanlar arası veri akışı aşağıdaki şemada gösterilmiştir:
 
-```mermaid
-flowchart TD
-    subgraph ClientLayer["Kullanıcı ve Entegrasyon Katmanı"]
-        CLI["CLI Arayüzü<br/>resmi-gazete-cli"]
-        MCP["FastMCP Sunucusu<br/>resmi-gazete-mcp"]
-        SDK["Python SDK<br/>ResmiGazeteClient"]
-    end
-
-    subgraph CoreLayer["Çekirdek Kütüphane (resmi_gazete_cli)"]
-        Client["ResmiGazeteClient<br/>(httpx.AsyncClient + TLS)"]
-        Models["Pydantic Veri Modelleri<br/>(GazetteItem, DailyGazette)"]
-        Parser["HTML & JSON Ayrıştırıcı<br/>(BeautifulSoup4 / lxml)"]
-    end
-
-    subgraph External["Dış Sistem"]
-        Target["T.C. Resmi Gazete Portalı<br/>resmigazete.gov.tr"]
-    end
-
-    CLI --> Client
-    MCP --> Client
-    SDK --> Client
-    Client --> Target
-    Target --> Client
-    Client --> Parser
-    Parser --> Models
-```
+<div align="center">
+  <img src="docs/assets/architecture.svg" alt="Resmi Gazete CLI Mimari Diyagramı" width="900" />
+</div>
 
 ---
 
@@ -356,7 +333,10 @@ resmi-gazete-cli/
 │   ├── mcp.md                         # Model Context Protocol ve LLM entegrasyonu
 │   ├── sdk.md                         # Python SDK referansı ve modeller
 │   └── assets/
-│       └── logo.svg                   # Vektörel kurumsal logo
+│       ├── architecture.svg           # Ana mimari diyagramı
+│       ├── logo.svg                   # Vektörel kurumsal logo
+│       ├── mcp-sequence.svg           # MCP iletişim akışı diyagramı
+│       └── system-architecture.svg    # Sistem mimarisi diyagramı
 ├── .github/
 │   ├── CODEOWNERS                     # PR otomatik denetçi atamaları
 │   ├── dependabot.yml                 # Bağımlılık güncelleme planlayıcısı

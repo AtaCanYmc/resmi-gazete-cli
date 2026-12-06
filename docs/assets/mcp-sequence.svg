@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 960 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="mcp-sequence-title mcp-sequence-desc" id="mcp-sequence-root">
+        <title id="mcp-sequence-title">Resmi Gazete MCP Sunucu İletişim Akışı</title>
+        <desc id="mcp-sequence-desc">Kullanıcı isteğinin LLM istemcisi üzerinden resmi-gazete-mcp stdio sunucusuna, oradan resmigazete.gov.tr portalına ve özet yanıt olarak kullanıcıya dönüşünü gösterir.</desc>
+        <defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #mcp-sequence-root { --color-paper:  #f8fafc;
+      --color-ink:    #0f172a;
+      --color-muted:  #475569;
+      --color-accent: #b91c1c;
+      --font-sans:    'Geist', system-ui, sans-serif;
+      --font-serif:   'Instrument Serif', serif;
+      --font-mono:    'Geist Mono', ui-monospace, monospace; }
+      #mcp-sequence-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #mcp-sequence-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#mcp-sequence-root .diagram-container { overflow-x: visible; }
+}</style>
+          <marker id="mcp-sequence-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#475569"/>
+          </marker>
+          <marker id="mcp-sequence-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#b91c1c"/>
+          </marker>
+          <marker id="mcp-sequence-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#0369a1"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect width="100%" height="100%" fill="#f8fafc"/>
+
+        <!-- Lifelines (drawn first) -->
+        <!-- Centers: 120, 360, 600, 840 -->
+        <line x1="120" y1="92" x2="120" y2="576" stroke="#0f172a" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.20"/>
+        <line x1="360" y1="92" x2="360" y2="576" stroke="#0f172a" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.20"/>
+        <line x1="600" y1="92" x2="600" y2="576" stroke="#0f172a" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.20"/>
+        <line x1="840" y1="92" x2="840" y2="576" stroke="#0f172a" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.20"/>
+
+        <!-- Activation Bars -->
+        <rect x="356" y="136" width="8" height="404" fill="#0f172a" stroke="#475569" stroke-width="0.8" fill-opacity="0.06"/>
+        <rect x="596" y="180" width="8" height="140" fill="#b91c1c" stroke="#b91c1c" stroke-width="0.8" fill-opacity="0.08"/>
+        <rect x="596" y="356" width="8" height="140" fill="#b91c1c" stroke="#b91c1c" stroke-width="0.8" fill-opacity="0.08"/>
+        <rect x="836" y="224" width="8" height="52" fill="#0369a1" stroke="#0369a1" stroke-width="0.8" fill-opacity="0.08"/>
+        <rect x="836" y="400" width="8" height="52" fill="#0369a1" stroke="#0369a1" stroke-width="0.8" fill-opacity="0.08"/>
+
+        <!-- Messages (44px vertical spacing) -->
+        <!-- 1: Kullanıcı -> LLM İstemcisi (y=140) -->
+        <line x1="120" y1="140" x2="356" y2="140" stroke="#475569" stroke-width="1.2" marker-end="url(#mcp-sequence-arrow)"/>
+        <rect x="156" y="116" width="164" height="12" rx="2" fill="#f8fafc"/>
+        <text x="238" y="125" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">1. YÖNETMELİKLERİ ÖZETLE</text>
+
+        <!-- 2: LLM İstemcisi -> resmi-gazete-mcp (y=184) -->
+        <line x1="364" y1="184" x2="596" y2="184" stroke="#475569" stroke-width="1.2" marker-end="url(#mcp-sequence-arrow)"/>
+        <rect x="404" y="160" width="152" height="12" rx="2" fill="#f8fafc"/>
+        <text x="480" y="169" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">2. GET_TODAYS_GAZETTE</text>
+
+        <!-- 3: resmi-gazete-mcp -> resmigazete.gov.tr (y=228) -->
+        <line x1="604" y1="228" x2="836" y2="228" stroke="#0369a1" stroke-width="1.2" marker-end="url(#mcp-sequence-arrow-link)"/>
+        <rect x="656" y="204" width="128" height="12" rx="2" fill="#f8fafc"/>
+        <text x="720" y="213" fill="#0369a1" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">3. HTTP GET /ESKİLER</text>
+
+        <!-- 4: resmigazete.gov.tr --> resmi-gazete-mcp (y=272) -->
+        <line x1="836" y1="272" x2="604" y2="272" stroke="#0369a1" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#mcp-sequence-arrow-link)"/>
+        <rect x="668" y="248" width="104" height="12" rx="2" fill="#f8fafc"/>
+        <text x="720" y="257" fill="#64748b" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">4. HTML YANITI</text>
+
+        <!-- 5: resmi-gazete-mcp --> LLM İstemcisi (y=316) -->
+        <line x1="596" y1="316" x2="364" y2="316" stroke="#475569" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#mcp-sequence-arrow)"/>
+        <rect x="408" y="292" width="144" height="12" rx="2" fill="#f8fafc"/>
+        <text x="480" y="301" fill="#64748b" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">5. JSON(DAILYGAZETTE)</text>
+
+        <!-- 6: LLM İstemcisi -> resmi-gazete-mcp (y=360) -->
+        <line x1="364" y1="360" x2="596" y2="360" stroke="#475569" stroke-width="1.2" marker-end="url(#mcp-sequence-arrow)"/>
+        <rect x="396" y="336" width="168" height="12" rx="2" fill="#f8fafc"/>
+        <text x="480" y="345" fill="#475569" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">6. GET_DOCUMENT_CONTENT</text>
+
+        <!-- 7: resmi-gazete-mcp -> resmigazete.gov.tr (y=404) -->
+        <line x1="604" y1="404" x2="836" y2="404" stroke="#0369a1" stroke-width="1.2" marker-end="url(#mcp-sequence-arrow-link)"/>
+        <rect x="644" y="380" width="152" height="12" rx="2" fill="#f8fafc"/>
+        <text x="720" y="389" fill="#0369a1" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">7. HTTP GET (WIN-1254)</text>
+
+        <!-- 8: resmigazete.gov.tr --> resmi-gazete-mcp (y=448) -->
+        <line x1="836" y1="448" x2="604" y2="448" stroke="#0369a1" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#mcp-sequence-arrow-link)"/>
+        <rect x="672" y="424" width="96" height="12" rx="2" fill="#f8fafc"/>
+        <text x="720" y="433" fill="#64748b" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">8. HTML METNİ</text>
+
+        <!-- 9: resmi-gazete-mcp --> LLM İstemcisi (y=492) -->
+        <line x1="596" y1="492" x2="364" y2="492" stroke="#475569" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#mcp-sequence-arrow)"/>
+        <rect x="412" y="468" width="136" height="12" rx="2" fill="#f8fafc"/>
+        <text x="480" y="477" fill="#64748b" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">9. TEMİZ MEVZUAT METNİ</text>
+
+        <!-- 10: LLM İstemcisi -> Kullanıcı (Headline success, y=536) -->
+        <line x1="356" y1="536" x2="120" y2="536" stroke="#b91c1c" stroke-width="1.4" marker-end="url(#mcp-sequence-arrow-accent)"/>
+        <rect x="164" y="512" width="148" height="12" rx="2" fill="#f8fafc"/>
+        <text x="238" y="521" fill="#b91c1c" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">10. YÖNETMELİK ÖZETİ</text>
+
+        <!-- Actor Boxes (top) -->
+        <rect x="44" y="36" width="152" height="56" rx="6" fill="#f8fafc"/>
+        <rect x="44" y="36" width="152" height="56" rx="6" fill="#ffffff" stroke="#0f172a" stroke-width="1"/>
+        <text x="120" y="60" fill="#0f172a" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Kullanıcı</text>
+        <text x="120" y="76" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">İstem / Soru</text>
+
+        <rect x="284" y="36" width="152" height="56" rx="6" fill="#f8fafc"/>
+        <rect x="284" y="36" width="152" height="56" rx="6" fill="#ffffff" stroke="#0f172a" stroke-width="1"/>
+        <text x="360" y="60" fill="#0f172a" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">LLM İstemcisi</text>
+        <text x="360" y="76" fill="#475569" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Claude · Cursor</text>
+
+        <rect x="524" y="36" width="152" height="56" rx="6" fill="#f8fafc"/>
+        <rect x="524" y="36" width="152" height="56" rx="6" fill="#b91c1c" stroke="#b91c1c" stroke-width="1.5" fill-opacity="0.07"/>
+        <text x="600" y="60" fill="#0f172a" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">resmi-gazete-mcp</text>
+        <text x="600" y="76" fill="#b91c1c" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">FastMCP · stdio</text>
+
+        <rect x="764" y="36" width="152" height="56" rx="6" fill="#f8fafc"/>
+        <rect x="764" y="36" width="152" height="56" rx="6" fill="#ffffff" stroke="#0369a1" stroke-width="1.2"/>
+        <text x="840" y="60" fill="#0f172a" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">resmigazete.gov.tr</text>
+        <text x="840" y="76" fill="#0369a1" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">HTTP / HTML</text>
+
+        <!-- Bottom Legend Strip -->
+        <line x1="44" y1="596" x2="916" y2="596" stroke="#cbd5e1" stroke-width="0.8"/>
+        <line x1="44" y1="616" x2="68" y2="616" stroke="#475569" stroke-width="1.2"/>
+        <text x="76" y="619" fill="#475569" font-size="9" font-family="'Geist', system-ui, sans-serif">Senkron Çağrı</text>
+
+        <line x1="184" y1="616" x2="208" y2="616" stroke="#0369a1" stroke-width="1.2"/>
+        <text x="216" y="619" fill="#475569" font-size="9" font-family="'Geist', system-ui, sans-serif">HTTP İsteği</text>
+
+        <line x1="312" y1="616" x2="336" y2="616" stroke="#475569" stroke-width="1.1" stroke-dasharray="5,4"/>
+        <text x="344" y="619" fill="#475569" font-size="9" font-family="'Geist', system-ui, sans-serif">Yanıt / Dönüş</text>
+
+        <line x1="448" y1="616" x2="472" y2="616" stroke="#b91c1c" stroke-width="1.4"/>
+        <text x="480" y="619" fill="#475569" font-size="9" font-family="'Geist', system-ui, sans-serif">Ana Başarı Yanıtı</text>
+      </svg>

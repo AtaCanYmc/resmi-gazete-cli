@@ -19,36 +19,7 @@ T.C. Resmî Gazete (`resmigazete.gov.tr`) üzerinde yayımlanan kanun, karar, y�
 
 `resmi-gazete-cli`, üç ana katmandan oluşan modüler ve ayrık bir mimariye sahiptir:
 
-```mermaid
-flowchart TD
-    subgraph External["Dış Kaynak"]
-        RG["resmigazete.gov.tr"]
-    end
-
-    subgraph CoreEngine["scraper / Çekirdek Motor"]
-        Client["ResmiGazeteClient (httpx.AsyncClient)"]
-        Parser["HTML Parser (BeautifulSoup4 / lxml)"]
-        Models["Pydantic Veri Modelleri"]
-        Client --> Parser
-        Parser --> Models
-    end
-
-    subgraph Interfaces["Kullanıcı & Ajan Arayüzleri"]
-        CLI["CLI Modülü (Click & Rich)"]
-        MCP["FastMCP Sunucusu (stdio)"]
-    end
-
-    subgraph Consumers["Tüketiciler"]
-        Terminal["Geliştirici Terminali (Bash/Zsh)"]
-        LLM["LLM Ajanları (Claude Desktop, Cursor, VS Code)"]
-    end
-
-    RG <-->|"HTTP GET / POST (JSON/HTML)"| Client
-    Models --> CLI
-    Models --> MCP
-    CLI --> Terminal
-    MCP <-->|"JSON-RPC (stdio)"| LLM
-```
+![Resmi Gazete CLI Sistem Mimarisi](assets/system-architecture.svg)
 
 ---
 

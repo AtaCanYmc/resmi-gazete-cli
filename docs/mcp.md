@@ -26,25 +26,7 @@
 
 Sunucu, Python `mcp` SDK'sı üzerinde `stdio` taşıma katmanını kullanır. LLM istemcisi alt süreç (`subprocess`) olarak `resmi-gazete-mcp` komutunu başlatır ve JSON-RPC ile konuşur.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Kullanıcı
-    participant Client as LLM İstemcisi (Claude / Cursor)
-    participant MCP as resmi-gazete-mcp (stdio)
-    participant Remote as resmigazete.gov.tr
-
-    User->>Client: "Bugün yayımlanan yönetmelikleri özetle."
-    Client->>MCP: CallTool(name="get_todays_gazette", arguments={})
-    MCP->>Remote: HTTP GET /eskiler/...htm
-    Remote-->>MCP: HTML Yanıtı
-    MCP-->>Client: ToolResult(content=[JSON(GazetteDay)])
-    Client->>MCP: CallTool(name="get_document_content", arguments={"url": "..."})
-    MCP->>Remote: HTTP GET /eskiler/...htm (windows-1254)
-    Remote-->>MCP: HTML Metni
-    MCP-->>Client: ToolResult(content=[Text(Ayrıştırılmış Mevzuat Metni)])
-    Client->>User: "Bugün yayımlanan yönetmeliğin özeti şöyledir..."
-```
+![Resmi Gazete MCP Sunucu İletişim Akışı](assets/mcp-sequence.svg)
 
 ---
 
