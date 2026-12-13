@@ -40,7 +40,7 @@ from .watch import (
     generate_rss_feed,
 )
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 __all__ = [
     "ResmiGazeteClient",

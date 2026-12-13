@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.4](https://github.com/AtaCanYmc/resmi-gazete-cli/compare/v0.1.3...v0.1.4) (2026-12-13)
+
+
+### Features
+
+* **core:** implement v0.2.0 core hardening milestone ([8bc5ccb](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/8bc5ccb388f918b4607dcf1f4b0ef9d79cb8aff0))
+* **docs:** add AGENTS.md for project overview and setup instructions ([ba44996](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/ba449962ee49ea55e774dce20371644248965a6f))
+* **document:** implement v0.3.0 document engine milestone ([f68b232](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/f68b232d0ab2a817d5ac5bdeeb557412fc5141de))
+* **storage:** implement v0.4.0 persistent SQLite archive, FTS5 search, and offline CLI ([c11e698](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/c11e69819347dcb2586b1120e516e12ee2720385))
+* **watch:** implement v0.5.0 gazette watch engine, notifiers, feeds, scheduler, and presets ([ee10f70](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/ee10f70d4614df2aba93d9cc211be4e8451d6681))
+
+
+### Bug Fixes
+
+* **watch:** add Windows tzdata dependency and Europe/Istanbul UTC+3 fallback ([35b7df9](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/35b7df9ed8978ad772723f84a3b6f774560b0d9f))
+
+
+### Documentation
+
+* add VHS demo tape and demo GIF to README ([ca79382](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/ca79382b21f98d6dd98217f621d91d0aaddb69d3))
+* update roadmap for v0.2.0-v1.0.0 milestones ([2a0f170](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/2a0f1704ed9c92b9825f5165ac260e4aafe9ae56))
+* upgrade Mermaid diagrams to branded SVG diagrams ([dfb347f](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/dfb347fbae3b636dcea359e3ca13a2b92979d165))
+
 ## [0.1.3](https://github.com/AtaCanYmc/resmi-gazete-cli/compare/v0.1.2...v0.1.3) (2026-11-18)
 
 
