@@ -3,14 +3,14 @@ Output assets/demo.gif
 Set Shell "zsh"
 Set FontSize 15
 Set Width 1400
-Set Height 760
+Set Height 780
 Set Padding 24
 Set Margin 16
 Set MarginFill "#1e1e2e"
 Set BorderRadius 10
 Set WindowBar Colorful
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 40ms
+Set TypingSpeed 35ms
 Set Framerate 24
 
 Hide
@@ -25,55 +25,76 @@ Enter
 Sleep 500ms
 Show
 
-# 1. Version & help
-Type "resmi-gazete-cli --version"
+# 1. rgazete CLI v2 — Version & Help
+Type "# rgazete CLI v2 — Sürüm ve komut ağacı"
 Enter
-Sleep 1.2s
+Type "rgazete --version"
+Enter
+Sleep 1s
 
-Type "resmi-gazete-cli --help"
+Type "rgazete --help"
 Enter
 Sleep 2.5s
 
-# 2. Daily gazette filtered by category
+# 2. Environment & Archive Diagnostics (doctor)
 Type "clear"
 Enter
 Sleep 300ms
 
-Type "# Günün Resmi Gazete yönetmelikleri"
+Type "# Ortam, opsiyonel eklentiler ve yerel arşiv tanısı"
 Enter
-Type `resmi-gazete-cli daily -c "Yönetmelik"`
+Type "rgazete doctor"
+Enter
+Sleep 2.8s
+
+# 3. Today's Gazette filtered by category
+Type "clear"
+Enter
+Sleep 300ms
+
+Type "# Günün Resmî Gazete yönetmelikleri (rgazete today)"
+Enter
+Type `rgazete today -c "Yönetmelik"`
+Enter
+Sleep 3.8s
+
+# 4. Search with Rich table
+Type "clear"
+Enter
+Sleep 300ms
+
+Type "# Mevzuat türü ve anahtar kelime ile arama"
+Enter
+Type `rgazete search -k "vergi" -t "teblig" -l 4`
 Enter
 Sleep 4s
 
-# 3. Daily gazette JSON output
+# 5. Gazette Watch — Sector presets & rules
 Type "clear"
 Enter
 Sleep 300ms
 
-Type "# JSON formatında çıktı"
+Type "# Otomatik mevzuat takibi ve sektörel paketler (watch)"
 Enter
-Type `resmi-gazete-cli daily -c "Yönetmelik" -j`
+Type "rgazete watch install banking --db /tmp/rg_demo.db"
 Enter
-Sleep 3.5s
+Sleep 2s
 
-# 4. Archive search (Rich table)
+Type "rgazete watch list --db /tmp/rg_demo.db"
+Enter
+Sleep 2.2s
+
+# 6. Shell completion & Archive status
 Type "clear"
 Enter
 Sleep 300ms
 
-Type "# Arşivde anahtar kelime ve mevzuat türü ile arama"
+Type "# Kabuk otomatik tamamlama ve arşiv durumu"
 Enter
-Type `resmi-gazete-cli search -k "vergi" -t "teblig" -l 4`
+Type "rgazete completion zsh"
 Enter
-Sleep 4.5s
+Sleep 1.5s
 
-# 5. Archive search (Markdown export)
-Type "clear"
+Type "rgazete archive status --db /tmp/rg_demo.db"
 Enter
-Sleep 300ms
-
-Type "# Markdown formatında arama sonuçları"
-Enter
-Type `resmi-gazete-cli search -k "yapay zeka" -l 3 -f md`
-Enter
-Sleep 4s
+Sleep 2.5s
