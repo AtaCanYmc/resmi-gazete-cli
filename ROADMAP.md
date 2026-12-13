@@ -85,17 +85,17 @@ Anahtar kelime, kurum ve mevzuat türüne göre otomatik takip ve bildirim siste
 
 ---
 
-### v0.6.0 — Developer Experience (Geliştirici Deneyimi)
+### v0.6.0 — Developer Experience (Geliştirici Deneyimi) (Tamamlandı)
 
 Gelişmiş CLI, interaktif TUI, MCP v2 ve paket dağıtım kanalları.
 
-- [ ] **DX-01** `[P1]` **CLI v2 / `rgazete` alias:** Mevcut `resmi-gazete-cli` korunarak kısa `rgazete` komutu (`today`, `issues`, `read`, `open`, `download`) ve standartlaştırılmış bayraklar (`--quiet`, `--verbose`, `--no-color`, `--format`, `--output`).
-- [ ] **DX-02** `[P2]` **Textual TUI:** Terminal içi interaktif arama ve belge okuyucu (`rgazete tui`).
-- [ ] **DX-03** `[P1]` **MCP structured output:** Tipli yapısal çıktılar, sayfalama, yanıt boyutu sınırları ve `readOnlyHint` anotasyonları; genişletilmiş MCP v2 araç seti.
-- [ ] **DX-04** `[P2]` **MCP resources:** `gazette://issues/...`, `gazette://documents/...` ve `gazette://watchlists/...` kaynak/prompt desteği.
-- [ ] **DX-05** `[P2]` **Docker / GHCR:** Konteyner imajları ve GHCR dağıtımı.
-- [ ] **DX-06** `[P2]` **Doctor command:** Ortam, arşiv ve kaynak erişilebilirlik tanı komutu (`rgazete doctor`).
-- [ ] **DX-07** `[P2]` **Shell completion:** Bash, Zsh ve Fish için otomatik tamamlama desteği.
+- [x] **DX-01** `[P1]` **CLI v2 / `rgazete` alias:** Mevcut `resmi-gazete-cli` korunarak kısa `rgazete` komutu (`today`, `issues`, `read`, `open`, `download`) ve standartlaştırılmış bayraklar (`--quiet`, `--verbose`, `--no-color`, `--format`, `--output`).
+- [x] **DX-02** `[P2]` **Textual TUI:** Terminal içi interaktif arama ve belge okuyucu (`rgazete tui`).
+- [x] **DX-03** `[P1]` **MCP structured output:** Tipli yapısal çıktılar, sayfalama, yanıt boyutu sınırları ve `readOnlyHint` anotasyonları; genişletilmiş MCP v2 araç seti.
+- [x] **DX-04** `[P2]` **MCP resources:** `gazette://issues/...`, `gazette://documents/...` ve `gazette://watchlists/...` kaynak/prompt desteği.
+- [x] **DX-05** `[P2]` **Docker / GHCR:** Konteyner imajları ve GHCR dağıtımı.
+- [x] **DX-06** `[P2]` **Doctor command:** Ortam, arşiv ve kaynak erişilebilirlik tanı komutu (`rgazete doctor`).
+- [x] **DX-07** `[P2]` **Shell completion:** Bash, Zsh ve Fish için otomatik tamamlama desteği.
 
 ---
 

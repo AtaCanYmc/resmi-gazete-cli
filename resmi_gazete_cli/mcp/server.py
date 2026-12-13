@@ -1,3 +1,4 @@
+import json
 from typing import Optional
 
 try:
@@ -18,6 +19,8 @@ from resmi_gazete_cli.scraper.normalization import (
     resolve_mevzuat_turu,
     resolve_mukerrer,
 )
+from resmi_gazete_cli.storage import ArchiveStore, DEFAULT_ARCHIVE_PATH
+from resmi_gazete_cli.watch import DEFAULT_WATCH_DB_PATH, WatchStore
 
 mcp = MCPServer("Resmi Gazete MCP Sunucusu")
 
@@ -169,6 +172,61 @@ async def get_document_content(url: str) -> str:
     return _bound_output(header + doc.icerik)
 
 
+@_readonly_tool()
+async def list_gazette_issues(tarih: str, max_mukerrer: int = 5) -> str:
+    """
+    Belirli bir tarihteki normal ve tüm mükerrer Resmi Gazete sayılarını yapısal JSON olarak listeler.
+    tarih: GG.AA.YYYY veya YYYY-MM-DD
+    """
+    async with ResmiGazeteClient() as client:
+        found = await client.discover_issues(tarih, max_mukerrer=max_mukerrer)
+    payload = [
+        {
+            "tarih": g.tarih,
+            "sayi": g.sayi,
+            "mukerrer": g.mukerrer,
+            "mukerrer_no": g.mukerrer_no,
+            "status": g.status.value,
+            "item_count": len(g.items),
+            "error": g.error,
+        }
+        for g in found
+    ]
+    return _bound_output(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+@_readonly_tool()
+async def get_archive_status(db_path: Optional[str] = None) -> str:
+    """Yerel SQLite Resmi Gazete arşivinin kapsamını, belge sayısını ve bütünlüğünü JSON olarak döner."""
+    target_db = db_path or str(DEFAULT_ARCHIVE_PATH)
+    with ArchiveStore(target_db) as store:
+        data = {
+            "status": store.get_status(),
+            "verify": store.verify(),
+        }
+    return _bound_output(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+@mcp.resource("gazette://issues/{tarih}")
+async def resource_gazette_issues(tarih: str) -> str:
+    """Belirli bir tarihteki Resmi Gazete sayılarını MCP resource olarak sunar."""
+    return await list_gazette_issues(tarih)
+
+
+@mcp.resource("gazette://archive/status")
+async def resource_archive_status() -> str:
+    """Yerel arşiv durumunu MCP resource olarak sunar."""
+    return await get_archive_status()
+
+
+@mcp.resource("gazette://watchlists")
+async def resource_watchlists() -> str:
+    """Kayıtlı mevzuat takip kurallarını MCP resource olarak sunar."""
+    with WatchStore(DEFAULT_WATCH_DB_PATH) as store:
+        rules = [r.model_dump() for r in store.list_rules()]
+    return _bound_output(json.dumps(rules, ensure_ascii=False, indent=2))
+
+
 def main():
     mcp.run()
 
@@ -181,6 +239,11 @@ __all__ = [
     "get_gazette_by_date",
     "search_gazette",
     "get_document_content",
+    "list_gazette_issues",
+    "get_archive_status",
+    "resource_gazette_issues",
+    "resource_archive_status",
+    "resource_watchlists",
     "main",
 ]
 

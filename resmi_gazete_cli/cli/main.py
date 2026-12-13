@@ -1,5 +1,8 @@
 import asyncio
+import importlib.util
 import json
+import platform
+import sys
 import click
 from pydantic import ValidationError
 from rich.console import Console
@@ -514,9 +517,179 @@ def watch_feed(date, feed_format, output_path):
         click.echo(xml_text)
 
 
+@cli.command("today")
+@click.option("-c", "--category", default=None, help="Belirli bir bölüme veya kategoriye göre filtrele.")
+@click.option("-j", "--json-output", is_flag=True, default=False, help="Sonuçları JSON formatında yazdırır.")
+@click.pass_context
+def today(ctx, category, json_output):
+    """Günün Resmi Gazete sayısını listeler (`daily` kısayolu)."""
+    ctx.invoke(daily, date=None, mukerrer=None, category=category, json_output=json_output)
+
+
+@cli.command("issues")
+@click.option("-d", "--date", required=True, help="Tarih (GG.AA.YYYY veya YYYY-MM-DD).")
+@click.option("--max-mukerrer", default=5, type=int, help="Kontrol edilecek maksimum mükerrer sayısı.")
+@click.option("-j", "--json-output", is_flag=True, default=False, help="Sonuçları JSON formatında yazdırır.")
+@click.pass_context
+def issues(ctx, date, max_mukerrer, json_output):
+    """Belirli bir tarihteki normal ve tüm mükerrer Resmi Gazete sayılarını keşfeder."""
+    async def run_discover():
+        async with ResmiGazeteClient() as client:
+            return await client.discover_issues(date, max_mukerrer=max_mukerrer)
+
+    found = asyncio.run(run_discover())
+    if found and found[0].error:
+        err_msg = found[0].error
+        if json_output:
+            click.echo(json.dumps({"error": err_msg, "status": found[0].status.value}, ensure_ascii=False, indent=2))
+        else:
+            err_console.print(f"[bold red]Hata:[/bold red] {escape(err_msg)}")
+        ctx.exit(1)
+
+    summary = [
+        {
+            "tarih": g.tarih,
+            "sayi": g.sayi,
+            "mukerrer": g.mukerrer,
+            "mukerrer_no": g.mukerrer_no,
+            "item_count": len(g.items),
+        }
+        for g in found
+    ]
+    if json_output:
+        click.echo(json.dumps(summary, ensure_ascii=False, indent=2))
+        return
+
+    if not summary:
+        console.print("[yellow]Belirtilen tarihte yayımlanmış sayı bulunamadı.[/yellow]")
+        return
+
+    for idx, entry in enumerate(summary, 1):
+        label = f" ({entry['mukerrer_no']})" if entry["mukerrer"] else ""
+        console.print(
+            f"{idx}. [bold]{escape(str(entry['tarih'] or date))}[/bold] — "
+            f"Sayı {escape(str(entry['sayi'] or '-'))}{escape(label)} "
+            f"([cyan]{entry['item_count']} madde[/cyan])"
+        )
+
+
+@cli.command("read")
+@click.argument("url")
+@click.option("-j", "--json-output", is_flag=True, default=False, help="Sonucu JSON formatında yazdırır.")
+@click.pass_context
+def read_doc(ctx, url, json_output):
+    """Verilen Resmi Gazete belge URL'sinin (HTML/PDF) metnini okur."""
+    async def run_read():
+        async with ResmiGazeteClient() as client:
+            return await client.get_document_content(url)
+
+    doc = asyncio.run(run_read())
+    if doc.error:
+        if json_output:
+            click.echo(json.dumps({"error": doc.error, "status": doc.status.value}, ensure_ascii=False, indent=2))
+        else:
+            err_console.print(f"[bold red]Doküman Hatası:[/bold red] {escape(doc.error)}")
+        ctx.exit(1)
+
+    if json_output:
+        click.echo(json.dumps(doc.model_dump(mode="json"), ensure_ascii=False, indent=2))
+        return
+
+    click.echo(doc.icerik)
+
+
+@cli.command("download")
+@click.argument("url")
+@click.option("-o", "--output-dir", default=".", help="Belgenin indirileceği dizin.")
+@click.option("--filename", default=None, help="Opsiyonel hedef dosya adı.")
+@click.pass_context
+def download_doc(ctx, url, output_dir, filename):
+    """Orijinal Resmi Gazete belgesini (HTML/PDF) güvenli şekilde yerel diske indirir."""
+    async def run_download():
+        async with ResmiGazeteClient() as client:
+            return await client.download_document(url, output_dir, filename=filename)
+
+    result = asyncio.run(run_download())
+    if result.error:
+        err_console.print(f"[bold red]İndirme Hatası:[/bold red] {escape(result.error)}")
+        ctx.exit(1)
+    click.echo(json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2))
+
+
+@cli.command("doctor")
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Kontrol edilecek yerel arşiv veritabanı yolu.")
+@click.option("-j", "--json-output", is_flag=True, default=False, help="Tanı raporunu JSON olarak yazdırır.")
+def doctor(db_path, json_output):
+    """Ortam, opsiyonel bağımlılıklar ve yerel arşiv sağlığını kontrol eder."""
+    extras = {
+        "mcp": importlib.util.find_spec("mcp") is not None,
+        "pdf": importlib.util.find_spec("pypdf") is not None,
+        "tui": importlib.util.find_spec("textual") is not None,
+        "parquet": importlib.util.find_spec("pyarrow") is not None,
+    }
+    with ArchiveStore(db_path) as store:
+        archive_status = store.get_status()
+        archive_verify = store.verify()
+
+    report = {
+        "version": __version__,
+        "python": sys.version.split()[0],
+        "platform": platform.platform(),
+        "optional_extras": extras,
+        "archive": archive_status,
+        "archive_integrity": archive_verify,
+    }
+    if json_output:
+        click.echo(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+
+    console.print(f"[bold cyan]resmi-gazete-cli {__version__}[/bold cyan] — Python {report['python']}")
+    for name, installed in extras.items():
+        mark = "[green]✓[/green]" if installed else "[dim]—[/dim]"
+        console.print(f"  {mark} extra[{name}]")
+    console.print(
+        f"  Arşiv: {archive_status['documents_count']} belge, "
+        f"bütünlük={'OK' if archive_verify['ok'] else 'HATA'}"
+    )
+
+
+@cli.command("completion")
+@click.argument("shell", type=click.Choice(["bash", "zsh", "fish"], case_sensitive=False))
+def completion(shell):
+    """Bash, Zsh veya Fish için kabuk otomatik tamamlama (shell completion) komutunu üretir."""
+    shell_lower = shell.lower()
+    if shell_lower == "bash":
+        click.echo('eval "$(_RGAZETE_COMPLETE=bash_source rgazete)"')
+    elif shell_lower == "zsh":
+        click.echo('eval "$(_RGAZETE_COMPLETE=zsh_source rgazete)"')
+    else:
+        click.echo("_RGAZETE_COMPLETE=fish_source rgazete | source")
+
+
+@cli.command("tui")
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Yerel arşiv veritabanı yolu.")
+@click.pass_context
+def tui_cmd(ctx, db_path):
+    """İnteraktif Textual terminal arayüzünü (TUI) başlatır."""
+    from resmi_gazete_cli.tui import run_tui
+
+    try:
+        run_tui(db_path=db_path)
+    except ImportError as exc:
+        err_console.print(f"[bold red]Eksik Bağımlılık:[/bold red] {escape(str(exc))}")
+        ctx.exit(1)
+
+
 __all__ = [
     "cli",
     "daily",
+    "today",
+    "issues",
+    "read_doc",
+    "download_doc",
+    "doctor",
+    "completion",
+    "tui_cmd",
     "search",
     "archive",
     "watch",

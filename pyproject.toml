@@ -43,6 +43,9 @@ mcp = [
 pdf = [
     "pypdf>=4.0.0",
 ]
+tui = [
+    "textual>=0.70.0",
+]
 dev = [
     "flake8>=7.0.0",
     "pytest>=8.0.0",
@@ -54,6 +57,7 @@ dev = [
 all = [
     "mcp[cli]>=0.5.0",
     "pypdf>=4.0.0",
+    "textual>=0.70.0",
 ]
 
 [project.urls]
@@ -66,6 +70,7 @@ Changelog = "https://github.com/AtaCanYmc/resmi-gazete-cli/blob/main/CHANGELOG.m
 
 [project.scripts]
 resmi-gazete-cli = "resmi_gazete_cli.cli.main:cli"
+rgazete = "resmi_gazete_cli.cli.main:cli"
 resmi-gazete-mcp = "resmi_gazete_cli.mcp.server:main"
 
 [tool.pytest.ini_options]

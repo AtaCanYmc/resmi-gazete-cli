@@ -244,6 +244,25 @@ resmi-gazete-cli watch run
 resmi-gazete-cli watch feed --format rss -o gazette.xml
 ```
 
+#### Geliştirici Komutları (`rgazete` kısayolu, `doctor`, `completion`, `tui`)
+
+```bash
+# Kısa 'rgazete' komutuyla günlük sayıyı, mükerrerleri veya belge içeriğini oku
+rgazete today
+rgazete issues -d 18.11.2026
+rgazete read "https://resmigazete.gov.tr/eskiler/2026/11/20261118-1.htm"
+rgazete download "https://resmigazete.gov.tr/eskiler/2026/11/20261118-1.htm" -o ./downloads
+
+# Ortam, opsiyonel paketler ve arşiv bütünlüğünü denetle
+rgazete doctor
+
+# Kabuk otomatik tamamlama (bash / zsh / fish)
+rgazete completion zsh
+
+# İnteraktif Textual TUI (pip install "resmi-gazete-cli[tui]")
+rgazete tui
+```
+
 ### 2. Model Context Protocol (MCP) Sunucusu
 
 Proje, LLM ajanlarının (Claude Desktop, Cursor, Windsurf, Cline vb.) Resmi Gazete verilerine canlı erişebilmesi için `FastMCP` stdio sunucusu içerir.
