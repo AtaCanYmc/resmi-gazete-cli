@@ -9,8 +9,7 @@ help: ## Mevcut komutları ve açıklamalarını listeler
 
 install: ## Geliştirme bağımlılıklarını ve paketi editable modda kurar
 	$(PIP) install --upgrade pip
-	$(PIP) install -e .
-	$(PIP) install flake8 pytest pytest-asyncio build
+	$(PIP) install -e ".[mcp,dev]"
 
 lint: ## Flake8 ile kod kalitesi ve sözdizimi denetimi yapar
 	$(PYTHON) -m flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics

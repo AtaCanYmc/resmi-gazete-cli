@@ -70,7 +70,7 @@ jobs:
 
       - name: Verify code quality before release
         run: |
-          pip install flake8 pytest pytest-asyncio -e .
+          pip install -e ".[mcp,dev]"
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
           flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
           pytest
