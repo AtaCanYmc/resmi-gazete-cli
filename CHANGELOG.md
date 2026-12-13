@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.5](https://github.com/AtaCanYmc/resmi-gazete-cli/compare/v0.1.4...v0.1.5) (2026-12-13)
+
+
+### Features
+
+* **dx:** implement v0.6.0 rgazete CLI v2, TUI, MCP v2 resources, doctor, completion, and Docker/GHCR ([aa8b391](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/aa8b3910b475b260ee8f8fb02cb948493dd4715a))
+
+
+### Bug Fixes
+
+* **ci:** install [mcp,dev] extras in release-please workflow and Makefile ([1786129](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/17861299b196a2de6e6f533405545707d2a8a70b))
+
+
+### Documentation
+
+* **demo:** update VHS tape and demo GIF for v0.6.0 rgazete CLI v2 ([bb7e3db](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/bb7e3dbd80dcf2e71c9e324e87aa8411f9dcaf51))
+
 ## [0.1.4](https://github.com/AtaCanYmc/resmi-gazete-cli/compare/v0.1.3...v0.1.4) (2026-12-13)
 
 
