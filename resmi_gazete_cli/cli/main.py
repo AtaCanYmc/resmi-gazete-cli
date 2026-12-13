@@ -16,6 +16,12 @@ from resmi_gazete_cli.scraper.normalization import (
     resolve_mukerrer,
     tr_lower,
 )
+from resmi_gazete_cli.storage import (
+    ArchiveStore,
+    DEFAULT_ARCHIVE_PATH,
+    backfill_archive,
+    sync_archive,
+)
 
 console = Console()
 err_console = Console(stderr=True)
@@ -206,9 +212,25 @@ def daily(ctx, date, mukerrer, category, json_output):
     default="table",
     help="Çıktı formatı: 'table' (varsayılan), 'json' veya 'md' (Markdown)."
 )
+@click.option("--offline", is_flag=True, default=False, help="Yerel SQLite arşivi üzerinden çevrimdışı FTS5 araması yapar.")
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Yerel arşiv veritabanı yolu.")
 @click.pass_context
-def search(ctx, kelime, baslangic, bitis, sayi, mevzuat_no, mevzuat_turu, mukerrer, page, page_size, output_format):
-    """Resmi Gazete arama sisteminde (/Home/Filter) detaylı filtreleme yapar."""
+def search(
+    ctx,
+    kelime,
+    baslangic,
+    bitis,
+    sayi,
+    mevzuat_no,
+    mevzuat_turu,
+    mukerrer,
+    page,
+    page_size,
+    output_format,
+    offline,
+    db_path,
+):
+    """Resmi Gazete arama sisteminde (/Home/Filter) veya yerel arşivde (--offline) arama yapar."""
     resolved_tur = resolve_mevzuat_turu(mevzuat_turu)
     resolved_mukerrer = resolve_mukerrer(mukerrer)
 
@@ -232,11 +254,23 @@ def search(ctx, kelime, baslangic, bitis, sayi, mevzuat_no, mevzuat_turu, mukerr
             err_console.print(f"[bold red]Parametre Hatası:[/bold red] {escape(err_msg)}")
         ctx.exit(1)
 
-    async def run_search():
-        async with ResmiGazeteClient() as client:
-            return await client.search(criteria)
+    if offline:
+        with ArchiveStore(db_path) as store:
+            response = store.search_fts(
+                query=criteria.kelime or "",
+                baslangic_tarihi=criteria.baslangic_tarihi or "",
+                bitis_tarihi=criteria.bitis_tarihi or "",
+                sayi=criteria.sayi or "",
+                mevzuat_adi=mevzuat_turu,
+                page=criteria.page,
+                page_size=criteria.page_size,
+            )
+    else:
+        async def run_search():
+            async with ResmiGazeteClient() as client:
+                return await client.search(criteria)
 
-    response = asyncio.run(run_search())
+        response = asyncio.run(run_search())
 
     if response.error:
         if output_format.lower() == "json":
@@ -267,10 +301,106 @@ def search(ctx, kelime, baslangic, bitis, sayi, mevzuat_no, mevzuat_turu, mukerr
     render_search_table(response, filter_desc)
 
 
+@cli.group()
+def archive():
+    """Yerel SQLite Resmi Gazete arşivini yönetir (sync, backfill, status, verify, repair, export)."""
+    pass
+
+
+@archive.command("status")
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Yerel arşiv veritabanı yolu.")
+def archive_status(db_path):
+    """Arşiv istatistiklerini ve şema sürümünü JSON olarak yazdırır."""
+    with ArchiveStore(db_path) as store:
+        click.echo(json.dumps(store.get_status(), ensure_ascii=False, indent=2))
+
+
+@archive.command("verify")
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Yerel arşiv veritabanı yolu.")
+@click.pass_context
+def archive_verify(ctx, db_path):
+    """Arşiv veritabanı ve FTS5 indeks bütünlüğünü doğrular."""
+    with ArchiveStore(db_path) as store:
+        result = store.verify()
+    click.echo(json.dumps(result, ensure_ascii=False, indent=2))
+    if not result["ok"]:
+        ctx.exit(1)
+
+
+@archive.command("repair")
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Yerel arşiv veritabanı yolu.")
+def archive_repair(db_path):
+    """FTS5 arama indeksini belgeler tablosundan yeniden inşa eder."""
+    with ArchiveStore(db_path) as store:
+        result = store.repair()
+    click.echo(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+@archive.command("sync")
+@click.option("--days", default=7, type=int, help="Son kaç günün senkronize edileceği.")
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Yerel arşiv veritabanı yolu.")
+@click.option("--no-resume", is_flag=True, default=False, help="Checkpoint kayıtlarını yoksayarak yeniden çeker.")
+def archive_sync(days, db_path, no_resume):
+    """Son N günün Resmi Gazete sayılarını yerel arşive indirir."""
+    async def run_sync():
+        async with ResmiGazeteClient() as client:
+            with ArchiveStore(db_path) as store:
+                return await sync_archive(client, store, days=days, resume=not no_resume)
+
+    report = asyncio.run(run_sync())
+    click.echo(json.dumps(report.model_dump(), ensure_ascii=False, indent=2))
+
+
+@archive.command("backfill")
+@click.option("--from", "start_date", required=True, help="Başlangıç tarihi (YYYY-MM-DD veya GG.AA.YYYY).")
+@click.option("--to", "end_date", required=True, help="Bitiş tarihi (YYYY-MM-DD veya GG.AA.YYYY).")
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Yerel arşiv veritabanı yolu.")
+@click.option("--no-resume", is_flag=True, default=False, help="Checkpoint kayıtlarını yoksayarak yeniden çeker.")
+@click.pass_context
+def archive_backfill(ctx, start_date, end_date, db_path, no_resume):
+    """Belirtilen tarih aralığındaki tüm sayıları checkpoint desteğiyle arşivler."""
+    async def run_backfill():
+        async with ResmiGazeteClient() as client:
+            with ArchiveStore(db_path) as store:
+                return await backfill_archive(client, store, start_date, end_date, resume=not no_resume)
+
+    try:
+        report = asyncio.run(run_backfill())
+    except ValueError as exc:
+        err_console.print(f"[bold red]Tarih Hatası:[/bold red] {escape(str(exc))}")
+        ctx.exit(1)
+    click.echo(json.dumps(report.model_dump(), ensure_ascii=False, indent=2))
+
+
+@archive.command("export")
+@click.option("-o", "--output", "output_path", required=True, help="Hedef dosya yolu.")
+@click.option(
+    "-f", "--format", "export_format",
+    type=click.Choice(["jsonl", "parquet"], case_sensitive=False),
+    default="jsonl",
+    help="Dışa aktarım formatı ('jsonl' veya 'parquet').",
+)
+@click.option("--db", "db_path", default=str(DEFAULT_ARCHIVE_PATH), help="Yerel arşiv veritabanı yolu.")
+@click.pass_context
+def archive_export(ctx, output_path, export_format, db_path):
+    """Arşivdeki belgeleri JSONL veya Parquet formatında dışa aktarır."""
+    try:
+        with ArchiveStore(db_path) as store:
+            if export_format.lower() == "parquet":
+                count = store.export_parquet(output_path)
+            else:
+                count = store.export_jsonl(output_path)
+    except ImportError as exc:
+        err_console.print(f"[bold red]Eksik Bağımlılık:[/bold red] {escape(str(exc))}")
+        ctx.exit(1)
+    click.echo(json.dumps({"exported": count, "output": output_path, "format": export_format.lower()}, ensure_ascii=False))
+
+
 __all__ = [
     "cli",
     "daily",
     "search",
+    "archive",
     "tr_lower",
     "MEVZUAT_ALIASES",
     "MUKERRER_ALIASES",

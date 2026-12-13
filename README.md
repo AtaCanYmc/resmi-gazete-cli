@@ -208,6 +208,27 @@ resmi-gazete-cli search -k "yapay zeka" --format md
 
 # Çıktıyı JSON formatında al
 resmi-gazete-cli search -k "kvkk" --format json -l 20
+
+# Yerel SQLite arşivi üzerinden çevrimdışı FTS5 araması yap
+resmi-gazete-cli search -k "elektronik para" --offline
+```
+
+#### Kalıcı Mevzuat Arşivi (`archive`)
+
+```bash
+# Son 7 günün sayılarını yerel SQLite (WAL + FTS5) arşivine senkronize et
+resmi-gazete-cli archive sync --days 7
+
+# Belirli tarih aralığını checkpoint desteğiyle arşivle
+resmi-gazete-cli archive backfill --from 2026-11-01 --to 2026-11-18
+
+# Arşiv durumunu, bütünlüğünü kontrol et ve gerekirse FTS indeksini onar
+resmi-gazete-cli archive status
+resmi-gazete-cli archive verify
+resmi-gazete-cli archive repair
+
+# Arşivi JSONL veya Parquet formatında dışa aktar
+resmi-gazete-cli archive export -o archive.jsonl -f jsonl
 ```
 
 ### 2. Model Context Protocol (MCP) Sunucusu

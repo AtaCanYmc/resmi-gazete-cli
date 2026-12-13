@@ -56,18 +56,18 @@ HTML ve PDF belgelerinin güvenilir şekilde indirilmesi, ayrıştırılması ve
 
 ---
 
-### v0.4.0 — Persistent Archive (Kalıcı Mevzuat Arşivi)
+### v0.4.0 — Persistent Archive (Kalıcı Mevzuat Arşivi) (Tamamlandı)
 
 Kaynak sunucuya anlık bağımlılığı azaltan yerel SQLite arşivi ve Türkçe tam metin arama motoru.
 
-- [ ] **DATA-01** `[P1]` **SQLite storage:** WAL modu, atomik yazım ve çift kayıt önleme destekli yerel SQLite deposu.
-- [ ] **DATA-02** `[P1]` **Schema migrations:** Sürümlenmiş veritabanı şema geçiş altyapısı.
-- [ ] **DATA-03** `[P1]` **Historical backfill:** Tarih aralığına göre geçmiş sayıların toplu indirilmesi (`archive sync`, `archive backfill`).
-- [ ] **DATA-04** `[P1]` **Checkpoint recovery:** Kesintiye uğrayan arşivleme işlemlerinin kaldığı yerden devam etmesi (`archive verify`, `archive repair`).
-- [ ] **DATA-05** `[P1]` **Content snapshots:** Ham ve ayrıştırılmış belge anlık görüntülerinin saklanması.
-- [ ] **DATA-06** `[P1]` **FTS5 search:** Türkçe karakter normalizasyonlu (`I/İ/ı/i`), Boolean sorgulu ve BM25 sıralamalı SQLite FTS5 tam metin arama.
-- [ ] **DATA-07** `[P1]` **Offline mode:** Arşiv üzerinden tamamen çevrimdışı sorgulama (`--offline`).
-- [ ] **DATA-08** `[P2]` **JSONL / Parquet export:** Veri analizi ve dış sistemler için toplu dışa aktarım formatları.
+- [x] **DATA-01** `[P1]` **SQLite storage:** WAL modu, atomik yazım ve çift kayıt önleme destekli yerel SQLite deposu.
+- [x] **DATA-02** `[P1]` **Schema migrations:** Sürümlenmiş veritabanı şema geçiş altyapısı.
+- [x] **DATA-03** `[P1]` **Historical backfill:** Tarih aralığına göre geçmiş sayıların toplu indirilmesi (`archive sync`, `archive backfill`).
+- [x] **DATA-04** `[P1]` **Checkpoint recovery:** Kesintiye uğrayan arşivleme işlemlerinin kaldığı yerden devam etmesi (`archive verify`, `archive repair`).
+- [x] **DATA-05** `[P1]` **Content snapshots:** Ham ve ayrıştırılmış belge anlık görüntülerinin saklanması.
+- [x] **DATA-06** `[P1]` **FTS5 search:** Türkçe karakter normalizasyonlu (`I/İ/ı/i`), Boolean sorgulu ve BM25 sıralamalı SQLite FTS5 tam metin arama.
+- [x] **DATA-07** `[P1]` **Offline mode:** Arşiv üzerinden tamamen çevrimdışı sorgulama (`--offline`).
+- [x] **DATA-08** `[P2]` **JSONL / Parquet export:** Veri analizi ve dış sistemler için toplu dışa aktarım formatları.
 
 ---
 

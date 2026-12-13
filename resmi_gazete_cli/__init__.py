@@ -18,6 +18,13 @@ from .scraper import (
     extract_pdf_pages,
     parse_gazette_html,
 )
+from .storage import (
+    ArchiveStore,
+    ArchiveSyncReport,
+    DEFAULT_ARCHIVE_PATH,
+    backfill_archive,
+    sync_archive,
+)
 
 __version__ = "0.1.3"
 
@@ -40,5 +47,10 @@ __all__ = [
     "compute_sha256",
     "detect_html_encoding",
     "extract_pdf_pages",
+    "ArchiveStore",
+    "ArchiveSyncReport",
+    "DEFAULT_ARCHIVE_PATH",
+    "backfill_archive",
+    "sync_archive",
     "__version__",
 ]
