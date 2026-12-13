@@ -2,16 +2,29 @@ import asyncio
 import datetime
 import json
 import logging
+import os
+import pathlib
 import random
 import ssl
+import tempfile
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 import httpx
 
+from .documents import (
+    DEFAULT_MAX_PDF_PAGES,
+    compute_sha256,
+    detect_html_encoding,
+    extract_pdf_pages,
+    sanitize_filename,
+    utc_now_iso,
+)
 from .models import (
     DailyGazette,
+    DocumentDownloadResult,
+    DocumentProvenance,
     FetchStatus,
     GazetteDocument,
     SearchCriteria,
@@ -208,12 +221,17 @@ def _handle_document_error(e: Exception, target_url: str, timeout: int) -> Gazet
     )
 
 
-def _clean_document_html(html_content: bytes) -> str:
-    """HTML belgesinden script/style etiketlerini ayıklar ve temiz metin döner."""
-    soup = BeautifulSoup(html_content, "html.parser", from_encoding="windows-1254")
+def _clean_document_html(
+    html_content: bytes,
+    content_type_header: Optional[str] = None,
+) -> Tuple[str, str]:
+    """HTML belgesini tespit edilen kodlama ile çözer, script/style ayıklar ve (metin, encoding) döner."""
+    encoding = detect_html_encoding(html_content, content_type_header=content_type_header)
+    decoded = html_content.decode(encoding, errors="replace")
+    soup = BeautifulSoup(decoded, "html.parser")
     for tag in soup(["script", "style"]):
         tag.decompose()
-    return soup.get_text(separator="\n", strip=True)
+    return soup.get_text(separator="\n", strip=True), encoding
 
 
 class ResmiGazeteClient:
@@ -395,8 +413,9 @@ class ResmiGazeteClient:
     async def _fetch_and_parse(self, url: str) -> DailyGazette:
         """Belirtilen URL'ye istek atarak HTML yanıtını ayrıştırır ve hataları yönetir."""
         try:
-            _, body, _ = await self._send_request("GET", url)
-            html_text = body.decode("utf-8", errors="replace")
+            _, body, resp_headers = await self._send_request("GET", url)
+            encoding = detect_html_encoding(body, content_type_header=resp_headers.get("content-type"))
+            html_text = body.decode(encoding, errors="replace")
             return parse_gazette_html(html_text, base_url=self.BASE_URL)
 
         except SSRFError as e:
@@ -520,8 +539,36 @@ class ResmiGazeteClient:
         except Exception as e:
             return _handle_search_error(e, self.timeout)
 
-    async def get_document_content(self, url: str) -> GazetteDocument:
-        """Verilen Resmi Gazete doküman URL'sinden (HTM/HTML) metin içeriğini çeker."""
+    async def discover_issues(
+        self,
+        tarih: Union[str, datetime.date],
+        *,
+        max_mukerrer: int = 5,
+    ) -> List[DailyGazette]:
+        """Belirtilen tarihe ait normal ve tüm mükerrer Resmi Gazete sayılarını keşfeder."""
+        issues: List[DailyGazette] = []
+        primary = await self.get_gazette_by_date(tarih)
+        if primary.status == FetchStatus.INVALID_INPUT:
+            return [primary]
+        if not primary.error and (primary.items or primary.tarih):
+            issues.append(primary)
+
+        for muk_no in range(1, max(0, max_mukerrer) + 1):
+            supp = await self.get_gazette_by_date(tarih, mukerrer=muk_no)
+            if supp.error or (not supp.items and not supp.tarih):
+                break
+            issues.append(supp)
+
+        return issues
+
+    async def get_document_content(
+        self,
+        url: str,
+        *,
+        extract_pdf: bool = True,
+        max_pdf_pages: int = DEFAULT_MAX_PDF_PAGES,
+    ) -> GazetteDocument:
+        """Verilen Resmi Gazete doküman URL'sinden (HTM/HTML veya PDF) metin içeriğini ve provenance bilgisini çeker."""
         raw_target = url if url.startswith("http") else urljoin(self.BASE_URL, url)
         try:
             target_url = validate_target_url(raw_target)
@@ -533,7 +580,8 @@ class ResmiGazeteClient:
                 error=f"Güvenlik hatası: İzin verilmeyen veya güvensiz URL ({e})",
             )
 
-        if target_url.lower().endswith(".pdf"):
+        is_pdf_url = target_url.lower().endswith(".pdf")
+        if is_pdf_url and not extract_pdf:
             return GazetteDocument(
                 url=target_url,
                 content_type="application/pdf",
@@ -544,17 +592,162 @@ class ResmiGazeteClient:
                 ),
             )
 
+        if is_pdf_url:
+            # pypdf kurulu değilse ağa çıkmadan geriye dönük uyumlu bilgi mesajı dön
+            try:
+                import pypdf  # noqa: F401
+            except ImportError:
+                return GazetteDocument(
+                    url=target_url,
+                    content_type="application/pdf",
+                    status=FetchStatus.SUCCESS,
+                    icerik=(
+                        f"Bu doküman doğrudan bir PDF dosyasıdır: {target_url}\n"
+                        "PDF içeriğini incelemek için PDF okuyucu, markitdown veya "
+                        "`pip install 'resmi-gazete-cli[pdf]'` kullanabilirsiniz."
+                    ),
+                )
+
         try:
-            final_url, body, _ = await self._send_request("GET", target_url)
-            text = _clean_document_html(body)
+            final_url, body, resp_headers = await self._send_request("GET", target_url)
+            content_type_header = resp_headers.get("content-type", "")
+            is_pdf_response = is_pdf_url or "application/pdf" in content_type_header.lower() or body.startswith(b"%PDF")
+
+            if is_pdf_response:
+                provenance = DocumentProvenance(
+                    source_url=final_url,
+                    fetched_at=utc_now_iso(),
+                    sha256=compute_sha256(body),
+                    content_length=len(body),
+                    encoding=None,
+                    content_type="application/pdf",
+                )
+                pages, pdf_err = extract_pdf_pages(body, max_pages=max_pdf_pages)
+                if pdf_err == "pypdf_missing":
+                    return GazetteDocument(
+                        url=final_url,
+                        content_type="application/pdf",
+                        provenance=provenance,
+                        status=FetchStatus.SUCCESS,
+                        icerik=(
+                            f"Bu doküman doğrudan bir PDF dosyasıdır: {final_url}\n"
+                            "PDF metni çıkarmak için `pip install 'resmi-gazete-cli[pdf]'` kurun."
+                        ),
+                    )
+                if pdf_err:
+                    return GazetteDocument(
+                        url=final_url,
+                        content_type="application/pdf",
+                        provenance=provenance,
+                        status=FetchStatus.ERROR,
+                        error=pdf_err,
+                    )
+                combined = "\n\n".join(p.text for p in pages if p.text)
+                return GazetteDocument(
+                    url=final_url,
+                    content_type="application/pdf",
+                    icerik=combined,
+                    pages=pages,
+                    provenance=provenance,
+                    status=FetchStatus.SUCCESS,
+                )
+
+            text, encoding = _clean_document_html(body, content_type_header=content_type_header)
+            provenance = DocumentProvenance(
+                source_url=final_url,
+                fetched_at=utc_now_iso(),
+                sha256=compute_sha256(body),
+                content_length=len(body),
+                encoding=encoding,
+                content_type="text/html",
+            )
             return GazetteDocument(
                 url=final_url,
                 content_type="text/html",
                 icerik=text,
+                provenance=provenance,
                 status=FetchStatus.SUCCESS,
             )
         except Exception as e:
             return _handle_document_error(e, target_url, self.timeout)
+
+    async def download_document(
+        self,
+        url: str,
+        dest_dir: Union[str, os.PathLike],
+        *,
+        filename: Optional[str] = None,
+    ) -> DocumentDownloadResult:
+        """Orijinal Resmi Gazete belgesini (HTML/PDF) SSRF ve path traversal korumasıyla yerel diske indirir."""
+        raw_target = url if url.startswith("http") else urljoin(self.BASE_URL, url)
+        try:
+            target_url = validate_target_url(raw_target)
+        except SSRFError as e:
+            return DocumentDownloadResult(
+                url=url,
+                status=FetchStatus.SECURITY_BLOCKED,
+                error=f"Güvenlik hatası: İzin verilmeyen veya güvensiz URL ({e})",
+            )
+
+        try:
+            final_url, body, resp_headers = await self._send_request("GET", target_url)
+            ct = resp_headers.get("content-type", "")
+            is_pdf = final_url.lower().endswith(".pdf") or "application/pdf" in ct.lower() or body.startswith(b"%PDF")
+            fallback_ext = ".pdf" if is_pdf else ".htm"
+            safe_name = sanitize_filename(filename or final_url, fallback_ext=fallback_ext)
+
+            dest_path = pathlib.Path(dest_dir).resolve()
+            dest_path.mkdir(parents=True, exist_ok=True)
+            target_file = (dest_path / safe_name).resolve()
+            if dest_path not in target_file.parents:
+                return DocumentDownloadResult(
+                    url=final_url,
+                    status=FetchStatus.SECURITY_BLOCKED,
+                    error="Güvenlik hatası: Geçersiz hedef dosya yolu engellendi.",
+                )
+
+            fd, tmp_name = tempfile.mkstemp(dir=str(dest_path), prefix=".rg_tmp_")
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(body)
+                os.replace(tmp_name, target_file)
+            except Exception:
+                if os.path.exists(tmp_name):
+                    os.unlink(tmp_name)
+                raise
+
+            provenance = DocumentProvenance(
+                source_url=final_url,
+                fetched_at=utc_now_iso(),
+                sha256=compute_sha256(body),
+                content_length=len(body),
+                encoding=None if is_pdf else detect_html_encoding(body, content_type_header=ct),
+                content_type="application/pdf" if is_pdf else "text/html",
+            )
+            return DocumentDownloadResult(
+                url=final_url,
+                saved_path=str(target_file),
+                provenance=provenance,
+                status=FetchStatus.SUCCESS,
+            )
+        except SSRFError as e:
+            return DocumentDownloadResult(
+                url=target_url,
+                status=FetchStatus.SECURITY_BLOCKED,
+                error=f"Güvenlik hatası: {e}",
+            )
+        except ResponseTooLargeError as e:
+            return DocumentDownloadResult(
+                url=target_url,
+                status=FetchStatus.SECURITY_BLOCKED,
+                error=f"Güvenlik hatası: {e}",
+            )
+        except Exception as e:
+            return DocumentDownloadResult(
+                url=target_url,
+                status=FetchStatus.ERROR,
+                error=f"Belge indirilirken hata oluştu: {e}",
+            )
 
 
 __all__ = [

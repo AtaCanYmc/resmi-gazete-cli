@@ -41,18 +41,18 @@ Mevcut v0.1.3 çekirdeğindeki güvenlik, güvenilirlik, yaşam döngüsü ve do
 
 ---
 
-### v0.3.0 — Document Engine (Belge Motoru)
+### v0.3.0 — Document Engine (Belge Motoru) (Tamamlandı)
 
 HTML ve PDF belgelerinin güvenilir şekilde indirilmesi, ayrıştırılması ve kaynak izlenebilirliği.
 
-- [ ] **DOC-01** `[P1]` **Canonical document model:** Günlük gazete ve arama sonuçlarını birleştiren ortak belge veri modeli.
-- [ ] **DOC-02** `[P1]` **Stable document identity:** Aynı belgenin farklı kaynaklardan tekil ve kararlı kimlikle eşlenmesi.
-- [ ] **DOC-03** `[P1]` **PDF extraction:** PDF indirme, metin çıkarma ve sayfa bazlı referans desteği (opsiyonel bağımlılıklarla, timeout ve bellek limitli).
-- [ ] **DOC-04** `[P1]` **Encoding detection:** Sabit Windows-1254 yerine HTTP header, BOM ve HTML meta charset tespiti.
-- [ ] **DOC-05** `[P1]` **Mükerrer issue discovery:** Bir güne ait normal ve tüm mükerrer sayıların otomatik keşfi.
-- [ ] **DOC-06** `[P1]` **Source provenance:** Her belge için kaynak URL, alınma zamanı ve SHA-256 hash kaydı.
-- [ ] **DOC-07** `[P1]` **Document download:** Orijinal HTML/PDF belgelerinin yerel diske indirilmesi.
-- [ ] **DOC-08** `[P1]` **Golden fixture corpus:** Normal, mükerrer, eski HTML, PDF, encoding ve hata senaryolarını kapsayan sabit test korpusu.
+- [x] **DOC-01** `[P1]` **Canonical document model:** Günlük gazete ve arama sonuçlarını birleştiren ortak belge veri modeli.
+- [x] **DOC-02** `[P1]` **Stable document identity:** Aynı belgenin farklı kaynaklardan tekil ve kararlı kimlikle eşlenmesi.
+- [x] **DOC-03** `[P1]` **PDF extraction:** PDF indirme, metin çıkarma ve sayfa bazlı referans desteği (opsiyonel bağımlılıklarla, timeout ve bellek limitli).
+- [x] **DOC-04** `[P1]` **Encoding detection:** Sabit Windows-1254 yerine HTTP header, BOM ve HTML meta charset tespiti.
+- [x] **DOC-05** `[P1]` **Mükerrer issue discovery:** Bir güne ait normal ve tüm mükerrer sayıların otomatik keşfi.
+- [x] **DOC-06** `[P1]` **Source provenance:** Her belge için kaynak URL, alınma zamanı ve SHA-256 hash kaydı.
+- [x] **DOC-07** `[P1]` **Document download:** Orijinal HTML/PDF belgelerinin yerel diske indirilmesi.
+- [x] **DOC-08** `[P1]` **Golden fixture corpus:** Normal, mükerrer, eski HTML, PDF, encoding ve hata senaryolarını kapsayan sabit test korpusu.
 
 ---
 

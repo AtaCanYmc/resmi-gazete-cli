@@ -1,0 +1,22 @@
+{
+  "fixtures": [
+    {
+      "file": "daily_normal.html",
+      "kind": "daily",
+      "expected_tarih": "18 Kasım 2026",
+      "expected_sayi": "33434",
+      "expected_mukerrer": false,
+      "expected_item_count": 2,
+      "expected_status": "SUCCESS"
+    },
+    {
+      "file": "daily_mukerrer.html",
+      "kind": "daily",
+      "expected_tarih": "18 Kasım 2026",
+      "expected_sayi": "33434",
+      "expected_mukerrer": true,
+      "expected_item_count": 1,
+      "expected_status": "SUCCESS"
+    }
+  ]
+}

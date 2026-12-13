@@ -122,8 +122,10 @@ Paketi doğrudan [PyPI](https://pypi.org/project/resmi-gazete-cli/) üzerinden y
 ```bash
 pip install resmi-gazete-cli
 
-# MCP sunucusu desteğiyle birlikte kurulum:
+# MCP sunucusu veya PDF metin çıkarma desteğiyle birlikte kurulum:
 pip install "resmi-gazete-cli[mcp]"
+pip install "resmi-gazete-cli[pdf]"
+pip install "resmi-gazete-cli[all]"
 ```
 
 İzole bir CLI aracı olarak çalıştırmak için `uv` veya `pipx` kullanabilirsiniz:
