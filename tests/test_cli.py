@@ -96,7 +96,7 @@ def test_cli_daily_command_error():
         runner = CliRunner()
         result = runner.invoke(cli, ["daily"])
 
-        assert result.exit_code == 0
+        assert result.exit_code == 1
         assert "Ağ bağlantısı koptu." in result.output
 
 
@@ -172,6 +172,6 @@ def test_cli_search_command_error():
         runner = CliRunner()
 
         result = runner.invoke(cli, ["search", "-k", "hata"])
-        assert result.exit_code == 0
+        assert result.exit_code == 1
         assert "Arama Hatası:" in result.output
         assert "Sunucu yanıt vermiyor" in result.output

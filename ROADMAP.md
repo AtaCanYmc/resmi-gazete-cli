@@ -22,22 +22,22 @@ Bu belge, `resmi-gazete-cli` projesinin sürüm hedeflerini, teknik kilometre ta
 
 ## Planlanan Sürümler
 
-### v0.2.0 — Core Hardening (Çekirdek Sağlamlaştırma)
+### v0.2.0 — Core Hardening (Çekirdek Sağlamlaştırma) (Tamamlandı)
 
 Mevcut v0.1.3 çekirdeğindeki güvenlik, güvenilirlik, yaşam döngüsü ve dokümantasyon sorunlarının giderilmesi.
 
-- [ ] **CORE-01** `[P0]` **Secure redirect transport:** `follow_redirects=False` ile kontrollü yönlendirme; her hop öncesinde URL doğrulama, HTTPS→HTTP downgrade engeli, maksimum redirect limiti ve URL içi kimlik bilgisi reddi.
-- [ ] **CORE-02** `[P0]` **Streaming response limit:** Tüm HTTP isteklerinin ortak streaming transport katmanına taşınması; açılmış (decompressed) yanıt boyutu ve istek süresi sınırları.
-- [ ] **CORE-03** `[P0]` **DNS ve SSRF hardening:** Bağlantı seviyesinde DNS çözümleme doğrulaması ve DNS rebinding koruması.
-- [ ] **CORE-04** `[P0]` **Async client lifecycle:** `ResmiGazeteClient` için `async with` desteği, ortak bağlantı havuzu (keep-alive), idempotent `aclose()`, cancellation handling ve testlerde transport injection.
-- [ ] **CORE-05** `[P0]` **Strict date validation:** `date.fromisoformat()` ile sıkı ISO/Türkçe tarih doğrulaması, geçersiz tarih aralığı ve mükerrer numarası reddi.
-- [ ] **CORE-06** `[P0]` **Typed error model:** `SUCCESS`, `NOT_PUBLISHED`, `NOT_FOUND`, `PARTIAL`, `SCHEMA_CHANGED`, `SOURCE_UNAVAILABLE`, `SECURITY_BLOCKED` durumlarını ayıran tipli hata/durum modeli.
-- [ ] **CORE-07** `[P1]` **Retry / backoff / rate limit:** HTTP 429 (`Retry-After`), 502/503/504 ve timeout için jitter destekli sınırlı exponential backoff; hız sınırlama.
-- [ ] **CORE-08** `[P0]` **CLI exit codes:** CLI hatalarında anlamlı sıfır olmayan (non-zero) çıkış kodları ve makine-okunur `stdout` / log `stderr` ayrımı.
-- [ ] **CORE-09** `[P0]` **Executable documentation:** README ve dokümantasyondaki SDK örneklerinin gerçek API ile uyumlu hâle getirilmesi ve CI'da otomatik çalıştırılması.
-- [ ] **CORE-10** `[P1]` **Optional dependencies:** MCP bağımlılığının çekirdek SDK kurulumundan ayrılması (`optional-dependencies` extras).
-- [ ] **CORE-11** `[P1]` **Cross-platform CI:** Ubuntu, macOS ve Windows matrisi, kapsamlı coverage raporu, Ruff, statik tip kontrolü ve wheel kurulum smoke testi.
-- [ ] **CORE-12** `[P0]` **Parser failure detection:** Kaynak HTML/JSON şema değişikliklerinin sessizce boş sonuç döndürmek yerine tespit edilip raporlanması; ortak Türkçe normalizasyon ve mevzuat alias modülü.
+- [x] **CORE-01** `[P0]` **Secure redirect transport:** `follow_redirects=False` ile kontrollü yönlendirme; her hop öncesinde URL doğrulama, HTTPS→HTTP downgrade engeli, maksimum redirect limiti ve URL içi kimlik bilgisi reddi.
+- [x] **CORE-02** `[P0]` **Streaming response limit:** Tüm HTTP isteklerinin ortak streaming transport katmanına taşınması; açılmış (decompressed) yanıt boyutu ve istek süresi sınırları.
+- [x] **CORE-03** `[P0]` **DNS ve SSRF hardening:** Bağlantı seviyesinde DNS çözümleme doğrulaması ve DNS rebinding koruması.
+- [x] **CORE-04** `[P0]` **Async client lifecycle:** `ResmiGazeteClient` için `async with` desteği, ortak bağlantı havuzu (keep-alive), idempotent `aclose()`, cancellation handling ve testlerde transport injection.
+- [x] **CORE-05** `[P0]` **Strict date validation:** `date.fromisoformat()` ile sıkı ISO/Türkçe tarih doğrulaması, geçersiz tarih aralığı ve mükerrer numarası reddi.
+- [x] **CORE-06** `[P0]` **Typed error model:** `SUCCESS`, `NOT_PUBLISHED`, `NOT_FOUND`, `PARTIAL`, `SCHEMA_CHANGED`, `SOURCE_UNAVAILABLE`, `SECURITY_BLOCKED` durumlarını ayıran tipli hata/durum modeli.
+- [x] **CORE-07** `[P1]` **Retry / backoff / rate limit:** HTTP 429 (`Retry-After`), 502/503/504 ve timeout için jitter destekli sınırlı exponential backoff; hız sınırlama.
+- [x] **CORE-08** `[P0]` **CLI exit codes:** CLI hatalarında anlamlı sıfır olmayan (non-zero) çıkış kodları ve makine-okunur `stdout` / log `stderr` ayrımı.
+- [x] **CORE-09** `[P0]` **Executable documentation:** README ve dokümantasyondaki SDK örneklerinin gerçek API ile uyumlu hâle getirilmesi ve CI'da otomatik çalıştırılması.
+- [x] **CORE-10** `[P1]` **Optional dependencies:** MCP bağımlılığının çekirdek SDK kurulumundan ayrılması (`optional-dependencies` extras).
+- [x] **CORE-11** `[P1]` **Cross-platform CI:** Ubuntu, macOS ve Windows matrisi, kapsamlı coverage raporu, Ruff, statik tip kontrolü ve wheel kurulum smoke testi.
+- [x] **CORE-12** `[P0]` **Parser failure detection:** Kaynak HTML/JSON şema değişikliklerinin sessizce boş sonuç döndürmek yerine tespit edilip raporlanması; ortak Türkçe normalizasyon ve mevzuat alias modülü.
 
 ---
 

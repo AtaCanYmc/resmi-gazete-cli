@@ -1,5 +1,6 @@
 from .scraper import (
     ResmiGazeteClient,
+    FetchStatus,
     GazetteItem,
     DailyGazette,
     SearchCriteria,
@@ -13,6 +14,7 @@ __version__ = "0.1.3"
 
 __all__ = [
     "ResmiGazeteClient",
+    "FetchStatus",
     "GazetteItem",
     "DailyGazette",
     "SearchCriteria",

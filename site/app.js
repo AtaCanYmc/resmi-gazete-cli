@@ -176,6 +176,12 @@ function initCommandPlayground() {
 
   if (!cmdTypeSelect || !previewBox) return;
 
+  function shellQuote(value) {
+    if (!value) return '""';
+    const escaped = value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$").replace(/`/g, "\\`");
+    return `"${escaped}"`;
+  }
+
   function updateCommand() {
     const cmdType = cmdTypeSelect.value;
     let parts = ["resmi-gazete-cli", cmdType];
@@ -190,13 +196,13 @@ function initCommandPlayground() {
       const jsonVal = document.getElementById("pg-daily-json").checked;
 
       if (dateVal) {
-        parts.push(`-d "${dateVal}"`);
+        parts.push(`-d ${shellQuote(dateVal)}`);
       }
       if (mukerrerVal) {
-        parts.push("-m");
+        parts.push("-m 1");
       }
       if (catVal) {
-        parts.push(`-c "${catVal}"`);
+        parts.push(`-c ${shellQuote(catVal)}`);
       }
       if (jsonVal) {
         parts.push("--json-output");
@@ -212,19 +218,19 @@ function initCommandPlayground() {
       const formatVal = document.getElementById("pg-search-format").value;
 
       if (kelimeVal) {
-        parts.push(`-k "${kelimeVal}"`);
+        parts.push(`-k ${shellQuote(kelimeVal)}`);
       }
       if (baslangicVal) {
-        parts.push(`-b "${baslangicVal}"`);
+        parts.push(`-b ${shellQuote(baslangicVal)}`);
       }
       if (bitisVal) {
-        parts.push(`-e "${bitisVal}"`);
+        parts.push(`-e ${shellQuote(bitisVal)}`);
       }
       if (turVal) {
-        parts.push(`-t ${turVal}`);
+        parts.push(`-t ${shellQuote(turVal)}`);
       }
       if (formatVal && formatVal !== "table") {
-        parts.push(`-f ${formatVal}`);
+        parts.push(`-f ${shellQuote(formatVal)}`);
       }
     }
 

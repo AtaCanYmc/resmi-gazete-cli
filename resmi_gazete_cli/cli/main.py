@@ -1,7 +1,7 @@
 import asyncio
 import json
-import unicodedata
 import click
+from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
@@ -9,51 +9,16 @@ from rich.markup import escape
 
 from resmi_gazete_cli import __version__
 from resmi_gazete_cli.scraper import ResmiGazeteClient, SearchCriteria, SearchResponse
+from resmi_gazete_cli.scraper.normalization import (
+    MEVZUAT_ALIASES,
+    MUKERRER_ALIASES,
+    resolve_mevzuat_turu,
+    resolve_mukerrer,
+    tr_lower,
+)
 
 console = Console()
-
-MEVZUAT_ALIASES = {
-    "anayasa": "0010.02",
-    "kanun": "0010",
-    "kanunlar": "0010",
-    "kararname": "0010.03",
-    "cb-kararname": "0010.03",
-    "cb-karar": "0010.04",
-    "cumhurbaskani-karari": "0010.04",
-    "yonetmelik": "0450.01",
-    "yonetmelikler": "0450.01",
-    "teblig": "0500",
-    "tebligler": "0500",
-    "genelge": "0490",
-    "genelgeler": "0490",
-    "aym": "0540",
-    "anayasa-mahkemesi": "0540",
-    "yargitay": "0550",
-    "danistay": "0560",
-    "sayistay": "0610",
-    "atama": "0280",
-}
-
-MUKERRER_ALIASES = {
-    "hayir": "HAYIR",
-    "false": "HAYIR",
-    "0": "HAYIR",
-    "evet": "EVET",
-    "true": "EVET",
-    "1": "EVET",
-    "2": "EVET2",
-    "3": "EVET3",
-    "4": "EVET4",
-    "5": "EVET5",
-}
-
-
-def tr_lower(text: str) -> str:
-    """Türkçe İ/ı ve I/ı karakterlerini koruyarak küçük harfe çevirir."""
-    if not text:
-        return ""
-    tr_map = str.maketrans({"İ": "i", "I": "ı"})
-    return unicodedata.normalize("NFC", text.translate(tr_map).lower())
+err_console = Console(stderr=True)
 
 
 def render_search_markdown(response: SearchResponse) -> str:
@@ -147,22 +112,23 @@ def cli(ctx):
     default=False,
     help="Sonuçları JSON formatında yazdırır."
 )
-def daily(date, mukerrer, category, json_output):
+@click.pass_context
+def daily(ctx, date, mukerrer, category, json_output):
     """Günün veya belirtilen tarihteki Resmi Gazete içeriklerini listeler."""
     async def run_fetch():
-        client = ResmiGazeteClient()
-        if date:
-            return await client.get_gazette_by_date(date, mukerrer=mukerrer)
-        return await client.get_todays_gazette()
+        async with ResmiGazeteClient() as client:
+            if date:
+                return await client.get_gazette_by_date(date, mukerrer=mukerrer)
+            return await client.get_todays_gazette()
 
     gazette = asyncio.run(run_fetch())
 
     if gazette.error:
         if json_output:
-            console.print(json.dumps({"error": gazette.error}, ensure_ascii=False, indent=2))
+            click.echo(json.dumps({"error": gazette.error, "status": gazette.status.value}, ensure_ascii=False, indent=2))
         else:
-            console.print(f"[bold red]Hata:[/bold red] {escape(gazette.error)}")
-        return
+            err_console.print(f"[bold red]Hata:[/bold red] {escape(gazette.error)}")
+        ctx.exit(1)
 
     items = gazette.items
     if category:
@@ -181,10 +147,11 @@ def daily(date, mukerrer, category, json_output):
             "sayi": gazette.sayi,
             "mukerrer": gazette.mukerrer,
             "mukerrer_no": gazette.mukerrer_no,
+            "status": gazette.status.value,
             "total_count": len(items),
             "items": [it.model_dump() for it in items]
         }
-        console.print(json.dumps(output_data, ensure_ascii=False, indent=2))
+        click.echo(json.dumps(output_data, ensure_ascii=False, indent=2))
         return
 
     header_title = f"{gazette.tarih or 'Tarih Belirtilmemiş'} Tarihli ve {gazette.sayi or '-'} Sayılı Resmî Gazete"
@@ -239,44 +206,51 @@ def daily(date, mukerrer, category, json_output):
     default="table",
     help="Çıktı formatı: 'table' (varsayılan), 'json' veya 'md' (Markdown)."
 )
-def search(kelime, baslangic, bitis, sayi, mevzuat_no, mevzuat_turu, mukerrer, page, page_size, output_format):
+@click.pass_context
+def search(ctx, kelime, baslangic, bitis, sayi, mevzuat_no, mevzuat_turu, mukerrer, page, page_size, output_format):
     """Resmi Gazete arama sisteminde (/Home/Filter) detaylı filtreleme yapar."""
-    tur_normalized = tr_lower(mevzuat_turu.strip())
-    resolved_tur = MEVZUAT_ALIASES.get(tur_normalized, mevzuat_turu.strip())
-    mukerrer_normalized = tr_lower(mukerrer.strip())
-    resolved_mukerrer = MUKERRER_ALIASES.get(mukerrer_normalized, mukerrer.strip())
+    resolved_tur = resolve_mevzuat_turu(mevzuat_turu)
+    resolved_mukerrer = resolve_mukerrer(mukerrer)
 
-    criteria = SearchCriteria(
-        kelime=kelime,
-        baslangic_tarihi=baslangic,
-        bitis_tarihi=bitis,
-        sayi=sayi,
-        mevzuat_sayisi=mevzuat_no,
-        mevzuat_turu=resolved_tur,
-        mukerrer=resolved_mukerrer,
-        page=page,
-        page_size=page_size
-    )
+    try:
+        criteria = SearchCriteria(
+            kelime=kelime,
+            baslangic_tarihi=baslangic,
+            bitis_tarihi=bitis,
+            sayi=sayi,
+            mevzuat_sayisi=mevzuat_no,
+            mevzuat_turu=resolved_tur,
+            mukerrer=resolved_mukerrer,
+            page=page,
+            page_size=page_size
+        )
+    except ValidationError as exc:
+        err_msg = f"Geçersiz arama parametresi: {exc.errors()[0].get('msg', str(exc))}"
+        if output_format.lower() == "json":
+            click.echo(json.dumps({"error": err_msg, "status": "INVALID_INPUT"}, ensure_ascii=False, indent=2))
+        else:
+            err_console.print(f"[bold red]Parametre Hatası:[/bold red] {escape(err_msg)}")
+        ctx.exit(1)
 
     async def run_search():
-        client = ResmiGazeteClient()
-        return await client.search(criteria)
+        async with ResmiGazeteClient() as client:
+            return await client.search(criteria)
 
     response = asyncio.run(run_search())
 
     if response.error:
         if output_format.lower() == "json":
-            console.print(json.dumps({"error": response.error}, ensure_ascii=False, indent=2))
+            click.echo(json.dumps({"error": response.error, "status": response.status.value}, ensure_ascii=False, indent=2))
         else:
-            console.print(f"[bold red]Arama Hatası:[/bold red] {escape(response.error)}")
-        return
+            err_console.print(f"[bold red]Arama Hatası:[/bold red] {escape(response.error)}")
+        ctx.exit(1)
 
     if output_format.lower() == "json":
-        console.print(json.dumps(response.model_dump(), ensure_ascii=False, indent=2))
+        click.echo(json.dumps(response.model_dump(mode="json"), ensure_ascii=False, indent=2))
         return
 
     if output_format.lower() == "md":
-        console.print(render_search_markdown(response))
+        click.echo(render_search_markdown(response))
         return
 
     filter_details = []
@@ -292,6 +266,17 @@ def search(kelime, baslangic, bitis, sayi, mevzuat_no, mevzuat_turu, mukerrer, p
     filter_desc = " | ".join(filter_details) if filter_details else "Tüm Kayıtlar"
     render_search_table(response, filter_desc)
 
+
+__all__ = [
+    "cli",
+    "daily",
+    "search",
+    "tr_lower",
+    "MEVZUAT_ALIASES",
+    "MUKERRER_ALIASES",
+    "render_search_markdown",
+    "render_search_table",
+]
 
 if __name__ == "__main__":
     cli()

@@ -1,5 +1,20 @@
+from enum import Enum
 from typing import Optional, List, Union
 from pydantic import BaseModel, Field
+
+
+class FetchStatus(str, Enum):
+    """Veri çekme ve ayrıştırma işleminin yapısal durum kodu."""
+
+    SUCCESS = "SUCCESS"
+    NOT_PUBLISHED = "NOT_PUBLISHED"
+    NOT_FOUND = "NOT_FOUND"
+    PARTIAL = "PARTIAL"
+    SCHEMA_CHANGED = "SCHEMA_CHANGED"
+    SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
+    SECURITY_BLOCKED = "SECURITY_BLOCKED"
+    INVALID_INPUT = "INVALID_INPUT"
+    ERROR = "ERROR"
 
 
 class GazetteItem(BaseModel):
@@ -22,6 +37,7 @@ class DailyGazette(BaseModel):
     mukerrer: bool = Field(False, description="Mükerrer sayı olup olmadığı")
     mukerrer_no: Optional[str] = Field(None, description="Mükerrer sayısı (örn. 1. Mükerrer)")
     items: List[GazetteItem] = Field(default_factory=list, description="Yayımlanan maddeler")
+    status: FetchStatus = Field(FetchStatus.SUCCESS, description="İşlem durum kodu")
     error: Optional[str] = Field(None, description="Oluşan hata mesajı (varsa)")
 
 
@@ -62,6 +78,7 @@ class SearchResponse(BaseModel):
     page: int = Field(1, description="Mevcut sayfa numarası")
     page_size: int = Field(10, description="Sayfa başı kayıt sayısı")
     results: List[SearchResultItem] = Field(default_factory=list, description="Arama sonuçları")
+    status: FetchStatus = Field(FetchStatus.SUCCESS, description="İşlem durum kodu")
     error: Optional[str] = Field(None, description="Hata mesajı (varsa)")
 
 
@@ -71,4 +88,5 @@ class GazetteDocument(BaseModel):
     url: str = Field(..., description="Dokümanın bağlantı adresi")
     content_type: str = Field("text/html", description="MIME türü")
     icerik: str = Field("", description="Ayrıştırılmış metin içeriği")
+    status: FetchStatus = Field(FetchStatus.SUCCESS, description="İşlem durum kodu")
     error: Optional[str] = Field(None, description="Hata mesajı (varsa)")

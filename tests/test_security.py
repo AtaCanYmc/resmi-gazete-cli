@@ -77,51 +77,35 @@ async def test_get_document_content_ssrf_protection():
 
 @pytest.mark.asyncio
 async def test_get_document_content_redirect_to_ssrf_blocked():
-    """resmigazete.gov.tr üzerinden iç ağa yönlendirme (Open Redirect SSRF) girişiminin engellenmesi."""
-    client = ResmiGazeteClient()
+    """resmigazete.gov.tr üzerinden iç ağa yönlendirme (Open Redirect SSRF) girişiminin ağa çıkmadan engellenmesi."""
+    called_urls = []
 
-    initial_request = httpx.Request("GET", "https://resmigazete.gov.tr/redirect-target")
-    redirect_request = httpx.Request("GET", "http://127.0.0.1:8080/internal")
+    def handler(request: httpx.Request) -> httpx.Response:
+        called_urls.append(str(request.url))
+        if str(request.url) == "https://resmigazete.gov.tr/redirect-target":
+            return httpx.Response(302, headers={"location": "http://127.0.0.1:8080/internal"})
+        raise AssertionError(f"Engellenmesi gereken hedefe istek atıldı: {request.url}")
 
-    resp1 = httpx.Response(302, request=initial_request, headers={"location": "http://127.0.0.1:8080/internal"})
-    resp2 = httpx.Response(200, request=redirect_request, text="<html><body>Internal secret</body></html>")
-    resp2.history = [resp1]
+    transport = httpx.MockTransport(handler)
+    client = ResmiGazeteClient(transport=transport)
 
-    with patch("httpx.AsyncClient") as mock_client_cls:
-        mock_instance = AsyncMock()
-        mock_instance.get.return_value = resp2
-        mock_instance.__aenter__.return_value = mock_instance
-        mock_instance.__aexit__.return_value = None
-        mock_client_cls.return_value = mock_instance
-
-        doc = await client.get_document_content("https://resmigazete.gov.tr/redirect-target")
-        assert doc.error is not None
-        assert "Güvenlik hatası" in doc.error
+    doc = await client.get_document_content("https://resmigazete.gov.tr/redirect-target")
+    assert doc.error is not None
+    assert "Güvenlik hatası" in doc.error
+    assert called_urls == ["https://resmigazete.gov.tr/redirect-target"]
 
 
 @pytest.mark.asyncio
 async def test_response_too_large_dos_protection():
-    """Maksimum boyuttan (10 MB) büyük yanıtların DoS korumasıyla engellenmesi."""
-    client = ResmiGazeteClient(max_response_size=1024)  # Test için 1 KB sınır
-
+    """Maksimum boyuttan büyük yanıtların akış sırasında DoS korumasıyla engellenmesi."""
     huge_payload = b"A" * 2048
-    mock_resp = httpx.Response(
-        200,
-        request=httpx.Request("GET", "https://resmigazete.gov.tr/eskiler/test.htm"),
-        content=huge_payload
-    )
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, content=huge_payload))
+    client = ResmiGazeteClient(max_response_size=1024, transport=transport)
 
-    with patch("httpx.AsyncClient") as mock_client_cls:
-        mock_instance = AsyncMock()
-        mock_instance.get.return_value = mock_resp
-        mock_instance.__aenter__.return_value = mock_instance
-        mock_instance.__aexit__.return_value = None
-        mock_client_cls.return_value = mock_instance
-
-        doc = await client.get_document_content("https://resmigazete.gov.tr/eskiler/test.htm")
-        assert doc.error is not None
-        assert "Güvenlik hatası" in doc.error
-        assert "izin verilen sınırı aştı" in doc.error
+    doc = await client.get_document_content("https://resmigazete.gov.tr/eskiler/test.htm")
+    assert doc.error is not None
+    assert "Güvenlik hatası" in doc.error
+    assert "izin verilen sınırı aştı" in doc.error
 
 
 def test_cli_rich_markup_injection_protection():

@@ -3,7 +3,7 @@ from typing import Optional
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 
-from .models import GazetteItem, DailyGazette
+from .models import DailyGazette, FetchStatus, GazetteItem
 
 
 def clean_item_title(raw_title: str) -> str:
@@ -14,6 +14,12 @@ def clean_item_title(raw_title: str) -> str:
 
 def parse_gazette_html(html_content: str, base_url: str = "https://resmigazete.gov.tr") -> DailyGazette:
     """Resmi Gazete HTML içeriğini parse ederek DailyGazette modeline dönüştürür."""
+    if not html_content or not html_content.strip():
+        return DailyGazette(
+            status=FetchStatus.NOT_FOUND,
+            error="Kaynak sunucudan boş HTML yanıtı döndü.",
+        )
+
     soup = BeautifulSoup(html_content, "html.parser")
 
     # 1. Tarih, Sayı ve Mükerrer tespiti
@@ -27,7 +33,9 @@ def parse_gazette_html(html_content: str, base_url: str = "https://resmigazete.g
 
     # Eğer header elemanı bulunamadıysa tüm sayfadaki başlık formatını ara
     if not header_text:
-        match_candidate = soup.find(string=re.compile(r"\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+\d{4}[^\n\r]{0,120}?Sayılı"))
+        match_candidate = soup.find(
+            string=re.compile(r"\d{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]+\s+\d{4}[^\n\r]{0,120}?Sayılı")
+        )
         if match_candidate:
             header_text = str(match_candidate).strip()
 
@@ -83,10 +91,21 @@ def parse_gazette_html(html_content: str, base_url: str = "https://resmigazete.g
             )
             items.append(item)
 
+    # 3. Şema değişikliği / yayımlanmamış sayı tespiti
+    if not items and not tarih_val and not sayi_val:
+        if content_div is not None or header_elem is not None:
+            return DailyGazette(status=FetchStatus.NOT_PUBLISHED)
+        return DailyGazette(
+            status=FetchStatus.SCHEMA_CHANGED,
+            error="Kaynak HTML yapısı beklenen Resmi Gazete şemasıyla uyuşmuyor (tarih, sayı veya fihrist bulunamadı).",
+        )
+
+    status = FetchStatus.SUCCESS if items else FetchStatus.PARTIAL
     return DailyGazette(
         tarih=tarih_val,
         sayi=sayi_val,
         mukerrer=mukerrer_val,
         mukerrer_no=mukerrer_no_val,
-        items=items
+        items=items,
+        status=status,
     )

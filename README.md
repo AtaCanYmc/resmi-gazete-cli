@@ -121,6 +121,9 @@ Paketi doğrudan [PyPI](https://pypi.org/project/resmi-gazete-cli/) üzerinden y
 
 ```bash
 pip install resmi-gazete-cli
+
+# MCP sunucusu desteğiyle birlikte kurulum:
+pip install "resmi-gazete-cli[mcp]"
 ```
 
 İzole bir CLI aracı olarak çalıştırmak için `uv` veya `pipx` kullanabilirsiniz:
@@ -291,12 +294,13 @@ from resmi_gazete_cli import ResmiGazeteClient
 async def main():
     async with ResmiGazeteClient() as client:
         gazette = await client.get_todays_gazette()
-        print(f"Tarih: {gazette.date}, Sayı: {gazette.number}")
+        if gazette.error:
+            print(f"Hata ({gazette.status.value}): {gazette.error}")
+            return
 
-        for category in gazette.categories:
-            print(f"\n## {category.main_category}")
-            for item in category.items:
-                print(f"  - {item.title} -> {item.url}")
+        print(f"Tarih: {gazette.tarih}, Sayı: {gazette.sayi}")
+        for item in gazette.items:
+            print(f"  - [{item.kategori or item.bolum}] {item.baslik} -> {item.link}")
 
 
 if __name__ == "__main__":
