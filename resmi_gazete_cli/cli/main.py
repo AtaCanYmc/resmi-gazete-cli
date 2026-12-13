@@ -22,6 +22,14 @@ from resmi_gazete_cli.storage import (
     backfill_archive,
     sync_archive,
 )
+from resmi_gazete_cli.watch import (
+    DEFAULT_WATCH_DB_PATH,
+    WatchRule,
+    WatchStore,
+    evaluate_and_notify,
+    generate_atom_feed,
+    generate_rss_feed,
+)
 
 console = Console()
 err_console = Console(stderr=True)
@@ -396,11 +404,122 @@ def archive_export(ctx, output_path, export_format, db_path):
     click.echo(json.dumps({"exported": count, "output": output_path, "format": export_format.lower()}, ensure_ascii=False))
 
 
+@cli.group()
+def watch():
+    """Otomatik mevzuat takibi, sektörel paketler ve RSS/Atom beslemelerini yönetir."""
+    pass
+
+
+@watch.command("add")
+@click.argument("keyword")
+@click.option("--name", default=None, help="Takip kuralı adı (varsayılan: anahtar kelime).")
+@click.option("--type", "mevzuat_turu", default=None, help="Opsiyonel mevzuat türü filtresi (örn. teblig, yonetmelik).")
+@click.option("--db", "db_path", default=str(DEFAULT_WATCH_DB_PATH), help="Watch veritabanı yolu.")
+def watch_add(keyword, name, mevzuat_turu, db_path):
+    """Yeni bir anahtar kelime takip kuralı ekler."""
+    rule_name = (name or keyword).strip()
+    rule = WatchRule(name=rule_name, keywords=[keyword.strip()], mevzuat_turu=mevzuat_turu)
+    with WatchStore(db_path) as store:
+        store.add_rule(rule)
+    click.echo(json.dumps(rule.model_dump(), ensure_ascii=False, indent=2))
+
+
+@watch.command("list")
+@click.option("--db", "db_path", default=str(DEFAULT_WATCH_DB_PATH), help="Watch veritabanı yolu.")
+def watch_list(db_path):
+    """Kayıtlı tüm takip kurallarını JSON olarak listeler."""
+    with WatchStore(db_path) as store:
+        rules = [r.model_dump() for r in store.list_rules()]
+    click.echo(json.dumps(rules, ensure_ascii=False, indent=2))
+
+
+@watch.command("remove")
+@click.argument("name")
+@click.option("--db", "db_path", default=str(DEFAULT_WATCH_DB_PATH), help="Watch veritabanı yolu.")
+@click.pass_context
+def watch_remove(ctx, name, db_path):
+    """Belirtilen takip kuralını siler."""
+    with WatchStore(db_path) as store:
+        removed = store.remove_rule(name)
+    if not removed:
+        err_console.print(f"[bold red]Hata:[/bold red] '{escape(name)}' adlı kural bulunamadı.")
+        ctx.exit(1)
+    click.echo(json.dumps({"removed": name}, ensure_ascii=False))
+
+
+@watch.command("install")
+@click.argument("preset")
+@click.option("--db", "db_path", default=str(DEFAULT_WATCH_DB_PATH), help="Watch veritabanı yolu.")
+@click.pass_context
+def watch_install(ctx, preset, db_path):
+    """Hazır sektörel takip paketini kurar (banking, tax, kvkk, legal, procurement, energy, hr, tech)."""
+    try:
+        with WatchStore(db_path) as store:
+            rule = store.install_preset(preset)
+    except ValueError as exc:
+        err_console.print(f"[bold red]Hata:[/bold red] {escape(str(exc))}")
+        ctx.exit(1)
+    click.echo(json.dumps(rule.model_dump(), ensure_ascii=False, indent=2))
+
+
+@watch.command("run")
+@click.option("-d", "--date", default=None, help="Kontrol edilecek tarih (varsayılan: bugün).")
+@click.option("--db", "db_path", default=str(DEFAULT_WATCH_DB_PATH), help="Watch veritabanı yolu.")
+def watch_run(date, db_path):
+    """Kayıtlı takip kurallarını güncel veya belirtilen tarihli Resmi Gazete üzerinde çalıştırır."""
+    async def run_once():
+        async with ResmiGazeteClient() as client:
+            gazette = await client.get_gazette_by_date(date) if date else await client.get_todays_gazette()
+        docs = [it.to_canonical(mukerrer=gazette.mukerrer, mukerrer_no=gazette.mukerrer_no) for it in gazette.items]
+        with WatchStore(db_path) as store:
+            return await evaluate_and_notify(store, docs)
+
+    report = asyncio.run(run_once())
+    click.echo(json.dumps(report.model_dump(), ensure_ascii=False, indent=2))
+
+
+@watch.command("history")
+@click.option("--limit", default=50, type=int, help="Listelenecek maksimum geçmiş kaydı.")
+@click.option("--db", "db_path", default=str(DEFAULT_WATCH_DB_PATH), help="Watch veritabanı yolu.")
+def watch_history(limit, db_path):
+    """Bildirim gönderim geçmişini listeler."""
+    with WatchStore(db_path) as store:
+        history = store.list_history(limit=limit)
+    click.echo(json.dumps(history, ensure_ascii=False, indent=2))
+
+
+@watch.command("feed")
+@click.option("-d", "--date", default=None, help="Besleme üretilecek tarih (varsayılan: bugün).")
+@click.option(
+    "-f", "--format", "feed_format",
+    type=click.Choice(["rss", "atom"], case_sensitive=False),
+    default="rss",
+    help="Besleme formatı ('rss' veya 'atom').",
+)
+@click.option("-o", "--output", "output_path", default=None, help="Çıktı dosya yolu (boşsa stdout).")
+def watch_feed(date, feed_format, output_path):
+    """Günün veya belirtilen tarihteki Resmi Gazete için RSS 2.0 veya Atom 1.0 XML üretir."""
+    async def fetch_docs():
+        async with ResmiGazeteClient() as client:
+            gazette = await client.get_gazette_by_date(date) if date else await client.get_todays_gazette()
+        return [it.to_canonical(mukerrer=gazette.mukerrer, mukerrer_no=gazette.mukerrer_no) for it in gazette.items]
+
+    docs = asyncio.run(fetch_docs())
+    xml_text = generate_atom_feed(docs) if feed_format.lower() == "atom" else generate_rss_feed(docs)
+    if output_path:
+        with open(output_path, "w", encoding="utf-8") as handle:
+            handle.write(xml_text)
+        click.echo(json.dumps({"written": output_path, "items": len(docs), "format": feed_format.lower()}))
+    else:
+        click.echo(xml_text)
+
+
 __all__ = [
     "cli",
     "daily",
     "search",
     "archive",
+    "watch",
     "tr_lower",
     "MEVZUAT_ALIASES",
     "MUKERRER_ALIASES",

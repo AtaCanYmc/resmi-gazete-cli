@@ -25,6 +25,20 @@ from .storage import (
     backfill_archive,
     sync_archive,
 )
+from .watch import (
+    EmailNotifier,
+    SECTOR_PRESETS,
+    TelegramNotifier,
+    WatchMatch,
+    WatchRule,
+    WatchRunReport,
+    WatchScheduler,
+    WatchStore,
+    WebhookNotifier,
+    evaluate_and_notify,
+    generate_atom_feed,
+    generate_rss_feed,
+)
 
 __version__ = "0.1.3"
 
@@ -52,5 +66,17 @@ __all__ = [
     "DEFAULT_ARCHIVE_PATH",
     "backfill_archive",
     "sync_archive",
+    "SECTOR_PRESETS",
+    "WatchRule",
+    "WatchMatch",
+    "WatchRunReport",
+    "WatchStore",
+    "WatchScheduler",
+    "TelegramNotifier",
+    "WebhookNotifier",
+    "EmailNotifier",
+    "evaluate_and_notify",
+    "generate_rss_feed",
+    "generate_atom_feed",
     "__version__",
 ]

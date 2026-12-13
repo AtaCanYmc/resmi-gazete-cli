@@ -231,6 +231,19 @@ resmi-gazete-cli archive repair
 resmi-gazete-cli archive export -o archive.jsonl -f jsonl
 ```
 
+#### Otomatik Mevzuat Takibi (`watch`)
+
+```bash
+# Anahtar kelime veya hazır sektör paketi (banking, tax, kvkk, energy vb.) ekle
+resmi-gazete-cli watch add "bankacılık"
+resmi-gazete-cli watch install banking
+resmi-gazete-cli watch list
+
+# Güncel sayıda eşleşmeleri kontrol et ve RSS/Atom beslemesi üret
+resmi-gazete-cli watch run
+resmi-gazete-cli watch feed --format rss -o gazette.xml
+```
+
 ### 2. Model Context Protocol (MCP) Sunucusu
 
 Proje, LLM ajanlarının (Claude Desktop, Cursor, Windsurf, Cline vb.) Resmi Gazete verilerine canlı erişebilmesi için `FastMCP` stdio sunucusu içerir.

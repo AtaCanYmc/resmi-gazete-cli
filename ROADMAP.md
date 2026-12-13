@@ -71,17 +71,17 @@ Kaynak sunucuya anlık bağımlılığı azaltan yerel SQLite arşivi ve Türkç
 
 ---
 
-### v0.5.0 — Gazette Watch (Otomatik Mevzuat Takibi)
+### v0.5.0 — Gazette Watch (Otomatik Mevzuat Takibi) (Tamamlandı)
 
 Anahtar kelime, kurum ve mevzuat türüne göre otomatik takip ve bildirim sistemi.
 
-- [ ] **WATCH-01** `[P1]` **Watchlist engine:** YAML/CLI tabanlı abonelik tanımlama (`watch add/list/run/history`).
-- [ ] **WATCH-02** `[P1]` **Scheduler:** `Europe/Istanbul` saat dilimine duyarlı periyodik kontrol zamanlayıcısı.
-- [ ] **WATCH-03** `[P1]` **Telegram notifications:** Telegram bot bildirimi entegrasyonu.
-- [ ] **WATCH-04** `[P1]` **Email / webhook:** E-posta, Slack, Discord, Teams, ntfy ve generic webhook bildirim kanalları.
-- [ ] **WATCH-05** `[P1]` **RSS / Atom feeds:** Günlük ve filtrelenmiş RSS/Atom besleme üretimi.
-- [ ] **WATCH-06** `[P1]` **Notification deduplication:** Aynı belge için mükerrer bildirim engeli ve başarısız gönderimler için yeniden deneme.
-- [ ] **WATCH-07** `[P2]` **Sector presets:** Hazır sektörel takip paketleri (ör. `banking`, `tax`, `kvkk`, `energy`, `hr`, `tech`).
+- [x] **WATCH-01** `[P1]` **Watchlist engine:** YAML/CLI tabanlı abonelik tanımlama (`watch add/list/run/history`).
+- [x] **WATCH-02** `[P1]` **Scheduler:** `Europe/Istanbul` saat dilimine duyarlı periyodik kontrol zamanlayıcısı.
+- [x] **WATCH-03** `[P1]` **Telegram notifications:** Telegram bot bildirimi entegrasyonu.
+- [x] **WATCH-04** `[P1]` **Email / webhook:** E-posta, Slack, Discord, Teams, ntfy ve generic webhook bildirim kanalları.
+- [x] **WATCH-05** `[P1]` **RSS / Atom feeds:** Günlük ve filtrelenmiş RSS/Atom besleme üretimi.
+- [x] **WATCH-06** `[P1]` **Notification deduplication:** Aynı belge için mükerrer bildirim engeli ve başarısız gönderimler için yeniden deneme.
+- [x] **WATCH-07** `[P2]` **Sector presets:** Hazır sektörel takip paketleri (ör. `banking`, `tax`, `kvkk`, `energy`, `hr`, `tech`).
 
 ---
 
