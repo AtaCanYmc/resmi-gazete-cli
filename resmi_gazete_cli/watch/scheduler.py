@@ -2,9 +2,20 @@ import asyncio
 import datetime
 import re
 from typing import Awaitable, Callable, Optional
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DEFAULT_TIMEZONE = "Europe/Istanbul"
+_ISTANBUL_FALLBACK = datetime.timezone(datetime.timedelta(hours=3), name="Europe/Istanbul")
+
+
+def _resolve_timezone(tz_name: str) -> datetime.tzinfo:
+    """Saat dilimini çözümler; Windows ortamında tzdata yoksa Europe/Istanbul için UTC+3 fallback kullanır."""
+    try:
+        return ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        if tz_name == DEFAULT_TIMEZONE:
+            return _ISTANBUL_FALLBACK
+        raise
 
 
 def parse_interval_seconds(spec: str) -> int:
@@ -26,7 +37,7 @@ class WatchScheduler:
 
     def __init__(self, interval: str = "30m", timezone: str = DEFAULT_TIMEZONE):
         self.interval_seconds = parse_interval_seconds(interval)
-        self.timezone = ZoneInfo(timezone)
+        self.timezone = _resolve_timezone(timezone)
 
     def now(self) -> datetime.datetime:
         """Yapılandırılmış saat dilimindeki güncel zamanı döner."""
