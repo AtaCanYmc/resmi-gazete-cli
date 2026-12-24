@@ -19,8 +19,7 @@ source .venv/bin/activate  # Windows için: .venv\Scripts\activate
 
 # Projeyi düzenlenebilir modda test bağımlılıklarıyla birlikte kurun
 pip install --upgrade pip
-pip install -e .
-pip install flake8 pytest pytest-asyncio
+pip install -e ".[mcp,dev]"
 ```
 
 ---
@@ -45,7 +44,13 @@ Eklenen yeni özellikler veya hata düzeltmeleri için `tests/` dizini altına a
 pytest
 ```
 
-### C. Güvenlik ve Ağ Hijyeni
+### C. Dokümantasyon
+
+- `docs/` dizinindeki Markdown dosyaları hem GitHub'da hem de web sitesinde yayımlanır.
+- `make serve-docs` siteyi derler ve `http://localhost:8000` adresinde açar.
+- Testler; örnek `rgazete` komutlarını, Python bloklarını ve iç bağlantıları denetler.
+
+### D. Güvenlik ve Ağ Hijyeni
 
 - Harici HTTPS isteklerinde TLS sertifika doğrulaması (`verify=True`) korunmalıdır.
 - Depoya `.env`, kimlik bilgisi veya geçici test çıktıları commit edilmemelidir.
@@ -60,6 +65,7 @@ Biçim:
 `<tip>(<kapsam>): <kısa ve emir kipiyle açıklama>`
 
 Kullanılan tipler:
+
 - `feat`: Yeni bir kullanıcı özelliği veya API yeteneği.
 - `fix`: Bir hata veya güvenlik zafiyeti düzeltmesi.
 - `docs`: Yalnızca dokümantasyon değişiklikleri.

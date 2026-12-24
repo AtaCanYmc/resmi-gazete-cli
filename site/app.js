@@ -1,276 +1,247 @@
-/**
- * Resmi Gazete CLI & FastMCP Documentation Site Logic
- * Compliant with antislop, hallmark, and modern-web-guidance
- */
+// resmi-gazete-cli tanıtım sitesi: tema, sekmeler, kopyalama, fihrist görünümleri, komut oluşturucu.
 
-document.addEventListener("DOMContentLoaded", () => {
-  initThemeToggle();
-  initTabs();
-  initCopyButtons();
-  initCommandPlayground();
-  initMobileNav();
-});
+function initTheme() {
+  const button = document.querySelector(".theme-toggle");
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (!button) return;
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const current = () =>
+    meta.content === "light dark" ? (system.matches ? "dark" : "light") : meta.content;
+  const label = () => {
+    button.textContent = current() === "dark" ? "Açık tema" : "Koyu tema";
+  };
 
-/**
- * 1. Theme Toggle (Modern Web Guidance compliant)
- * Divergence checked at storage time, synced with <meta name="color-scheme">
- */
-function initThemeToggle() {
-  const themeBtn = document.getElementById("theme-toggle");
-  const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
-  if (!themeBtn || !metaColorScheme) return;
-
-  function getSystemPreference() {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-
-  function getRenderedScheme() {
-    const metaContent = metaColorScheme.content;
-    if (metaContent === "light" || metaContent === "dark") {
-      return metaContent;
+  button.addEventListener("click", () => {
+    const next = current() === "dark" ? "light" : "dark";
+    const followsSystem = next === (system.matches ? "dark" : "light");
+    meta.content = followsSystem ? "light dark" : next;
+    try {
+      if (followsSystem) localStorage.removeItem("color-scheme");
+      else localStorage.setItem("color-scheme", next);
+    } catch (e) {
+      // Depolama kapalıysa seçim yalnızca bu sayfada geçerli olur.
     }
-    return getSystemPreference();
-  }
-
-  function applyTheme(targetScheme) {
-    const systemPref = getSystemPreference();
-    if (targetScheme === systemPref) {
-      // Reverting to system preference
-      try {
-        localStorage.removeItem("color-scheme");
-      } catch (e) {}
-      metaColorScheme.content = "light dark";
-    } else {
-      // Pinning explicit override
-      try {
-        localStorage.setItem("color-scheme", targetScheme);
-      } catch (e) {}
-      metaColorScheme.content = targetScheme;
-    }
-  }
-
-  themeBtn.addEventListener("click", () => {
-    const current = getRenderedScheme();
-    const target = current === "dark" ? "light" : "dark";
-    applyTheme(target);
+    label();
   });
-
-  // Cross-tab synchronization
-  window.addEventListener("storage", (e) => {
-    if (e.key === "color-scheme") {
-      metaColorScheme.content = e.newValue ?? "light dark";
-    }
-  });
+  system.addEventListener("change", label);
+  button.hidden = false;
+  label();
 }
 
-/**
- * 2. Accessible Tablists (Modern Web Guidance compliant)
- * Roving focus, keyboard navigation (Arrow keys, Home, End), aria-selected sync
- */
 function initTabs() {
-  const tablists = document.querySelectorAll('[role="tablist"], [focusgroup*="tablist"]');
-
-  tablists.forEach((tablist) => {
-    const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
-    if (!tabs.length) return;
-
-    tabs.forEach((tab) => {
-      tab.addEventListener("click", () => selectTab(tab, tabs));
-
-      tab.addEventListener("keydown", (e) => {
-        const index = tabs.indexOf(tab);
-        let targetTab = null;
-
-        if (e.key === "ArrowRight") {
-          targetTab = tabs[(index + 1) % tabs.length];
-        } else if (e.key === "ArrowLeft") {
-          targetTab = tabs[(index - 1 + tabs.length) % tabs.length];
-        } else if (e.key === "Home") {
-          targetTab = tabs[0];
-        } else if (e.key === "End") {
-          targetTab = tabs[tabs.length - 1];
-        }
-
-        if (targetTab) {
-          e.preventDefault();
-          targetTab.focus();
-          selectTab(targetTab, tabs);
-        }
+  document.querySelectorAll('[role="tablist"]').forEach((list) => {
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    const select = (chosen) => {
+      tabs.forEach((tab) => {
+        const active = tab === chosen;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
       });
+    };
+    list.addEventListener("click", (event) => {
+      const tab = event.target.closest('[role="tab"]');
+      if (tab) select(tab);
     });
-  });
-
-  function selectTab(selectedTab, allTabs) {
-    allTabs.forEach((tab) => {
-      const isSelected = tab === selectedTab;
-      tab.setAttribute("aria-selected", isSelected ? "true" : "false");
-      tab.toggleAttribute("focusgroupstart", isSelected);
-
-      const panelId = tab.getAttribute("aria-controls") || tab.dataset.panel;
-      if (panelId) {
-        const panel = document.getElementById(panelId);
-        if (panel) {
-          if (isSelected) {
-            panel.removeAttribute("hidden");
-            panel.setAttribute("tabindex", "0");
-          } else {
-            panel.setAttribute("hidden", "until-found");
-            panel.removeAttribute("tabindex");
-          }
-        }
-      }
-    });
-  }
-}
-
-/**
- * 3. Copy-to-Clipboard with visual confirmation feedback
- */
-function initCopyButtons() {
-  const copyButtons = document.querySelectorAll(".copy-btn");
-
-  copyButtons.forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      let textToCopy = "";
-      const targetId = btn.dataset.copyTarget;
-      const targetText = btn.dataset.copyText;
-
-      if (targetId) {
-        const targetEl = document.getElementById(targetId);
-        if (targetEl) {
-          textToCopy = targetEl.textContent.trim();
-        }
-      } else if (targetText) {
-        textToCopy = targetText;
-      }
-
-      if (!textToCopy) return;
-
-      try {
-        await navigator.clipboard.writeText(textToCopy);
-        const originalText = btn.innerHTML;
-        btn.classList.add("copied");
-        btn.textContent = "Kopyalandı!";
-
-        setTimeout(() => {
-          btn.classList.remove("copied");
-          btn.innerHTML = originalText;
-        }, 2000);
-      } catch (err) {
-        console.error("Kopyalama başarısız:", err);
-      }
+    list.addEventListener("keydown", (event) => {
+      const index = tabs.indexOf(document.activeElement);
+      const target = {
+        ArrowRight: tabs[(index + 1) % tabs.length],
+        ArrowLeft: tabs[(index - 1 + tabs.length) % tabs.length],
+        Home: tabs[0],
+        End: tabs[tabs.length - 1],
+      }[event.key];
+      if (!target) return;
+      event.preventDefault();
+      target.focus();
+      select(target);
     });
   });
 }
 
-/**
- * 4. Interactive CLI Command Generator (Playground)
- * Dynamically computes actual syntax-valid CLI invocation in real-time
- */
-function initCommandPlayground() {
-  const cmdTypeSelect = document.getElementById("pg-command-type");
-  const dailyOptions = document.getElementById("pg-daily-options");
-  const searchOptions = document.getElementById("pg-search-options");
-  const previewBox = document.getElementById("pg-command-preview");
-  const copyBtn = document.getElementById("pg-copy-btn");
+function addCopyButton(host, source) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "copy";
+  button.textContent = "Kopyala";
+  button.setAttribute("aria-live", "polite");
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(source.textContent.trim());
+      button.textContent = "Kopyalandı";
+    } catch (e) {
+      getSelection().selectAllChildren(source);
+      button.textContent = "Seçildi, elle kopyalayın";
+    }
+    setTimeout(() => {
+      button.textContent = "Kopyala";
+    }, 2000);
+  });
+  host.append(button);
+}
 
-  if (!cmdTypeSelect || !previewBox) return;
+function initCopy() {
+  document.querySelectorAll("pre > code").forEach((code) => {
+    const box = document.createElement("div");
+    box.className = "code-box";
+    code.parentElement.replaceWith(box);
+    box.append(code.parentElement);
+    addCopyButton(box, code);
+  });
+}
 
-  function shellQuote(value) {
-    if (!value) return '""';
-    const escaped = value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$").replace(/`/g, "\\`");
-    return `"${escaped}"`;
-  }
+function shellQuote(value) {
+  return `"${value.replace(/[\\"$`]/g, "\\$&")}"`;
+}
 
-  function updateCommand() {
-    const cmdType = cmdTypeSelect.value;
-    let parts = ["resmi-gazete-cli", cmdType];
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
 
-    if (cmdType === "daily") {
-      dailyOptions.removeAttribute("hidden");
-      searchOptions.setAttribute("hidden", "true");
+// CLI'daki tr_lower ile aynı eşleme: İ -> i, I -> ı
+const trLower = (text) => text.toLocaleLowerCase("tr");
 
-      const dateVal = document.getElementById("pg-daily-date").value.trim();
-      const mukerrerVal = document.getElementById("pg-daily-mukerrer").checked;
-      const catVal = document.getElementById("pg-daily-category").value.trim();
-      const jsonVal = document.getElementById("pg-daily-json").checked;
+function initIssue() {
+  const root = document.getElementById("issue");
+  if (!root) return;
+  const sheet = document.getElementById("view-sheet");
+  const output = document.getElementById("view-output");
+  const command = document.getElementById("issue-command");
+  const filter = document.getElementById("issue-filter");
+  const rows = [...sheet.querySelectorAll("li")].map((node) => {
+    const [bolum, alt = null] = node.dataset.kategori.split(" / ");
+    const link = node.querySelector("a");
+    return { node, bolum, alt, kategori: node.dataset.kategori, baslik: link.textContent, link: link.href };
+  });
+  const tarih = "24 Aralık 2026";
+  const sayi = "33470";
 
-      if (dateVal) {
-        parts.push(`-d ${shellQuote(dateVal)}`);
-      }
-      if (mukerrerVal) {
-        parts.push("-m 1");
-      }
-      if (catVal) {
-        parts.push(`-c ${shellQuote(catVal)}`);
-      }
-      if (jsonVal) {
-        parts.push("--json-output");
-      }
+  const renderers = {
+    table(items) {
+      const table = document.createElement("table");
+      const head = table.createTHead().insertRow();
+      ["#", "Bölüm / Kategori", "Başlık"].forEach((text) => {
+        const cell = element("th", text);
+        cell.scope = "col";
+        head.append(cell);
+      });
+      const body = table.createTBody();
+      items.forEach((item, index) => {
+        const row = body.insertRow();
+        [String(index + 1), item.kategori, item.baslik].forEach((text) => row.append(element("td", text)));
+      });
+      return [
+        element("p", `${tarih} Tarihli ve ${sayi} Sayılı Resmî Gazete\nListelenen Karar ve İlan Sayısı: ${items.length}`),
+        table,
+      ];
+    },
+    json(items) {
+      const payload = {
+        tarih,
+        sayi,
+        mukerrer: false,
+        mukerrer_no: null,
+        status: "SUCCESS",
+        total_count: items.length,
+        items: items.map((item) => ({
+          tarih,
+          sayi,
+          bolum: item.bolum,
+          alt_kategori: item.alt,
+          kategori: item.kategori,
+          baslik: item.baslik,
+          link: item.link,
+        })),
+      };
+      return [element("pre", JSON.stringify(payload, null, 2))];
+    },
+    mcp(items) {
+      const lines = items.map((item, i) => `${i + 1}. [${item.kategori}] ${item.baslik} (Link: ${item.link})`);
+      return [element("pre", [`# ${tarih} Tarihli ve ${sayi} Sayılı Resmî Gazete`, "", ...lines].join("\n"))];
+    },
+  };
+
+  function update() {
+    const view = root.querySelector('input[name="view"]:checked').value;
+    // MCP aracında kategori süzgeci yok; bütün maddeler döner.
+    filter.disabled = view === "mcp";
+    const query = view === "mcp" ? "" : filter.value;
+    const needle = trLower(query);
+    const matches = rows.filter((row) => trLower(row.kategori).includes(needle) || trLower(row.baslik).includes(needle));
+
+    const parts = ["rgazete daily -d 24.12.2026"];
+    if (query) parts.push(`-c ${shellQuote(query)}`);
+    if (view === "json") parts.push("-j");
+    command.textContent = view === "mcp" ? 'get_gazette_by_date(tarih="24.12.2026")' : parts.join(" ");
+
+    sheet.hidden = view !== "sheet";
+    output.hidden = view === "sheet";
+    if (view === "sheet") {
+      rows.forEach((row) => {
+        row.node.hidden = !matches.includes(row);
+      });
+      sheet.querySelectorAll("ul").forEach((list) => {
+        list.hidden = !list.querySelector("li:not([hidden])");
+        const title = list.previousElementSibling;
+        if (title.tagName === "H4") title.hidden = list.hidden;
+      });
+      sheet.querySelectorAll("h3").forEach((title) => {
+        let next = title.nextElementSibling;
+        let visible = false;
+        while (next && next.tagName !== "H3") {
+          visible = visible || !next.hidden;
+          next = next.nextElementSibling;
+        }
+        title.hidden = !visible;
+      });
+      sheet.scrollTop = 0;
     } else {
-      dailyOptions.setAttribute("hidden", "true");
-      searchOptions.removeAttribute("hidden");
-
-      const kelimeVal = document.getElementById("pg-search-kelime").value.trim();
-      const baslangicVal = document.getElementById("pg-search-baslangic").value.trim();
-      const bitisVal = document.getElementById("pg-search-bitis").value.trim();
-      const turVal = document.getElementById("pg-search-tur").value;
-      const formatVal = document.getElementById("pg-search-format").value;
-
-      if (kelimeVal) {
-        parts.push(`-k ${shellQuote(kelimeVal)}`);
-      }
-      if (baslangicVal) {
-        parts.push(`-b ${shellQuote(baslangicVal)}`);
-      }
-      if (bitisVal) {
-        parts.push(`-e ${shellQuote(bitisVal)}`);
-      }
-      if (turVal) {
-        parts.push(`-t ${shellQuote(turVal)}`);
-      }
-      if (formatVal && formatVal !== "table") {
-        parts.push(`-f ${shellQuote(formatVal)}`);
-      }
-    }
-
-    const fullCmd = parts.join(" ");
-    previewBox.textContent = fullCmd;
-    if (copyBtn) {
-      copyBtn.dataset.copyText = fullCmd;
+      output.replaceChildren(...renderers[view](matches));
+      output.scrollTop = 0;
     }
   }
 
-  cmdTypeSelect.addEventListener("change", updateCommand);
-
-  const inputs = document.querySelectorAll(".pg-input");
-  inputs.forEach((input) => {
-    input.addEventListener("input", updateCommand);
-    input.addEventListener("change", updateCommand);
-  });
-
-  updateCommand();
+  root.querySelector(".issue-controls").hidden = false;
+  root.querySelector(".issue-command").hidden = false;
+  addCopyButton(root.querySelector(".issue-command"), command);
+  root.addEventListener("change", update);
+  update();
 }
 
-/**
- * 5. Mobile Navigation Menu Toggle
- */
-function initMobileNav() {
-  const toggleBtn = document.querySelector(".mobile-nav-toggle");
-  const navLinks = document.querySelector(".nav-links");
-  if (!toggleBtn || !navLinks) return;
+function initBuilder() {
+  const form = document.getElementById("builder");
+  if (!form) return;
+  const target = document.getElementById("builder-command");
+  const error = document.getElementById("builder-error");
 
-  toggleBtn.addEventListener("click", () => {
-    const isExpanded = toggleBtn.getAttribute("aria-expanded") === "true";
-    toggleBtn.setAttribute("aria-expanded", String(!isExpanded));
-    navLinks.classList.toggle("is-open", !isExpanded);
-  });
+  function update() {
+    const value = (name) => form.elements[name].value.trim();
+    const parts = ["rgazete search"];
+    if (value("kelime")) parts.push(`-k ${shellQuote(value("kelime"))}`);
+    if (value("tur")) parts.push(`-t ${value("tur")}`);
+    if (value("baslangic")) parts.push(`-b ${value("baslangic")}`);
+    if (value("bitis")) parts.push(`-e ${value("bitis")}`);
+    if (value("format")) parts.push(`-f ${value("format")}`);
+    target.textContent = parts.join(" ");
+    error.hidden = !(value("baslangic") && value("bitis") && value("baslangic") > value("bitis"));
+  }
 
-  // Close when clicking nav link
-  navLinks.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", () => {
-      toggleBtn.setAttribute("aria-expanded", "false");
-      navLinks.classList.remove("is-open");
-    });
-  });
+  form.addEventListener("input", update);
+  form.addEventListener("submit", (event) => event.preventDefault());
+  update();
 }
+
+// Dar ekranda sayfa listesi kapalı başlar.
+function initDocNav() {
+  const details = document.querySelector(".doc-nav details");
+  if (details && matchMedia("(max-width: 60rem)").matches) details.open = false;
+}
+
+initTheme();
+initTabs();
+initCopy();
+initIssue();
+initBuilder();
+initDocNav();

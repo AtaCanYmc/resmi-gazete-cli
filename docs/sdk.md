@@ -1,184 +1,181 @@
-# Python SDK ve API Referansı
+# Python SDK
 
-[← Dokümantasyon İndeksine Dön](index.md) | [← Ana Dokümantasyon (README.md)](../README.md)
+SDK asenkron çalışır, sonuçları Pydantic v2 modelleri olarak döndürür ve bütün genel adları `resmi_gazete_cli` paketinden dışa aktarır.
 
-`resmi-gazete-cli`, harici Python projelerine kütüphane (`SDK`) olarak doğrudan dahil edilebilir. Tam tip desteği, asenkron G/Ç mimarisi ve Pydantic V2 veri doğrulaması sunar.
-
----
-
-## İçindekiler
-
-- [Kurulum](#kurulum)
-- [ResmiGazeteClient](#resmigazeteclient)
-  - [İstemci Başlatma](#istemci-başlatma)
-  - [get_todays_gazette](#get_todays_gazette)
-  - [get_gazette_by_date](#get_gazette_by_date)
-  - [search](#search)
-  - [get_document_text](#get_document_text)
-- [Pydantic Veri Modelleri](#pydantic-veri-modelleri)
-- [Hata Yönetimi (Exceptions)](#hata-yönetimi)
-- [Kod Tarifleri ve Örnekler](#kod-tarifleri)
-
----
-
-## Kurulum
-
-```bash
-pip install resmi-gazete-cli
-```
-
----
-
-## ResmiGazeteClient
-
-Modül yolu: `resmi_gazete_cli.scraper.client.ResmiGazeteClient`
-
-`httpx.AsyncClient` üzerine inşa edilmiş, bağlantı havuzunu (connection pool) yöneten ve Resmî Gazete uç noktalarıyla konuşan ana istemci sınıfıdır.
-
-### İstemci Başlatma
-
-İstemci, asenkron bağlam yöneticisi (`async with`) kalıbıyla kullanılmalıdır:
+## İlk istek
 
 ```python
 import asyncio
+
 from resmi_gazete_cli import ResmiGazeteClient
+
 
 async def main():
-    async with ResmiGazeteClient(timeout=30.0) as client:
-        # İstemci çağrıları
-        pass
+    async with ResmiGazeteClient() as client:
+        gazette = await client.get_todays_gazette()
 
-asyncio.run(main())
+    if gazette.error:
+        print(f"{gazette.status.value}: {gazette.error}")
+        return
+
+    print(gazette.tarih, gazette.sayi)
+    for item in gazette.items:
+        print(item.kategori, item.baslik, item.link)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
 
-Kurucu Parametreleri:
-- `timeout` (`float`, varsayılan `30.0`): HTTP istekleri için saniye cinsinden zaman aşımı sınırı.
-- `base_url` (`str`, varsayılan `"https://resmigazete.gov.tr"`): Uç nokta kök URL adresi.
+`async with` bağlantı havuzunu paylaşır ve çıkışta kapatır. İstemciyi bağlam yöneticisi olmadan da kullanabilirsiniz; o durumda her istek kendi bağlantısını açar.
 
-### get_todays_gazette
+## İstemci ayarları
 
-Günün Resmî Gazete sayısını indirir ve hiyerarşik nesneye dönüştürür.
-
-```python
-gazette = await client.get_todays_gazette()
-print(f"Tarih: {gazette.date}, Sayı: {gazette.number}")
-```
-
-- **Dönüş Değeri**: `GazetteDay` nesnesi.
-- **Olası Hatalar**: `NetworkError`, `NotFoundError`, `ParseError`.
-
-### get_gazette_by_date
-
-Belirtilen tarihe ait gazeteyi çeker.
-
-```python
-gazette = await client.get_gazette_by_date(date="15.11.2024", mukerrer=False)
-```
-
-- **Parametreler**:
-  - `date` (`str` veya `datetime.date`): `GG.AA.YYYY` veya `YYYY-MM-DD` formatında tarih.
-  - `mukerrer` (`bool`, varsayılan `False`): Mükerrer sayı kontrolü.
-- **Dönüş Değeri**: `GazetteDay` nesnesi.
-
-### search
-
-`resmigazete.gov.tr/Home/Filter` DataTables API'sine asenkron POST isteği gönderir.
-
-```python
-from resmi_gazete_cli.scraper.models import SearchCriteria
-
-criteria = SearchCriteria(
-    kelime="yapay zeka",
-    mevzuat_turu="4",  # Yönetmelikler
-    page=1,
-    page_size=10,
-)
-response = await client.search(criteria)
-
-print(f"Toplam Kayıt: {response.records_total}")
-for item in response.data:
-    print(f"- [{item.resmi_gazete_tarihi}] {item.baslik} ({item.link})")
-```
-
-- **Parametreler**:
-  - `criteria` (`SearchCriteria`): Arama kriterlerini barındıran Pydantic modeli.
-- **Dönüş Değeri**: `SearchResponse` nesnesi.
-
-### get_document_text
-
-Verilen mevzuat linkindeki HTM içeriğini çeker, `windows-1254` kodlamasını çözer ve temiz metin olarak döndürür.
-
-```python
-text = await client.get_document_text("https://resmigazete.gov.tr/eskiler/2024/11/20241115-1.htm")
-```
-
----
-
-## Pydantic Veri Modelleri
-
-Modül yolu: `resmi_gazete_cli.scraper.models`
-
-| Model Sınıfı | Alanlar | Açıklama |
+| Parametre | Varsayılan | Açıklama |
 | --- | --- | --- |
-| `GazetteItem` | `title: str`, `url: str`, `item_type: Optional[str]`, `law_no: Optional[str]` | Tekil bir kanun, karar veya ilan maddesi. |
-| `GazetteCategory` | `main_category: str`, `sub_category: Optional[str]`, `items: List[GazetteItem]` | Gazete bölümü (Yürütme ve İdare, Yargı vb.). |
-| `GazetteDay` | `date: str`, `number: str`, `url: str`, `is_mukerrer: bool`, `categories: List[GazetteCategory]` | Tek bir güne ait gazete sayısı ve tüm bölümleri. |
-| `SearchCriteria` | `kelime`, `baslangic_tarihi`, `bitis_tarihi`, `sayi`, `mevzuat_sayisi`, `mevzuat_turu`, `mukerrer`, `page`, `page_size` | Arama filtresi girdisi. |
-| `SearchResultItem` | `kanun_karar_no`, `resmi_gazete_tarihi`, `resmi_gazete_sayisi`, `baslik`, `link` | Tekil arama sonucu kaydı. |
-| `SearchResponse` | `draw: int`, `records_total: int`, `records_filtered: int`, `data: List[SearchResultItem]` | Sayfalanmış arama sonucu paketi. |
+| `timeout` | `30` | Saniye cinsinden zaman aşımı |
+| `max_retries` | `3` | 429, 502, 503, 504, zaman aşımı ve bağlantı hatalarında yeniden deneme |
+| `backoff_base` | `0.5` | Denemeler arası üstel beklemenin tabanı, saniye |
+| `rate_limit` | `None` | Saniyedeki en çok istek |
+| `max_connections` | `10` | Bağlantı havuzu sınırı |
+| `max_response_size` | 10 MB | Daha büyük yanıtlar reddedilir |
+| `max_redirects` | `5` | Yönlendirme sınırı |
+| `verify` | `True` | TLS doğrulaması. Kapatmayın; özel sertifika için `ssl.SSLContext` verin. |
 
----
+Toplu işlerde kaynağı yormamak için `rate_limit` verin, örneğin `ResmiGazeteClient(rate_limit=2)`.
 
-## Hata Yönetimi
+## Yöntemler
 
-Modül yolu: `resmi_gazete_cli.scraper.client`
+| Yöntem | Dönüş |
+| --- | --- |
+| `get_todays_gazette()` | `DailyGazette` |
+| `get_gazette_by_date(tarih, mukerrer=None)` | `DailyGazette` |
+| `discover_issues(tarih, max_mukerrer=5)` | `list[DailyGazette]` |
+| `search(criteria)` | `SearchResponse` |
+| `get_document_content(url, extract_pdf=True, max_pdf_pages=200)` | `GazetteDocument` |
+| `download_document(url, dest_dir, filename=None)` | `DocumentDownloadResult` |
 
-Tüm özel istisnalar `ScraperError` taban sınıfından türetilmiştir:
+`tarih`, `datetime.date` veya `GG.AA.YYYY`, `GG/AA/YYYY`, `YYYY-MM-DD` biçiminde metin olabilir.
 
-```text
-ScraperError
-├── NetworkError     Ağ bağlantı hataları, DNS çözme sorunları, zaman aşımları
-├── NotFoundError    Hedef gazete veya belgenin bulunamaması (HTTP 404)
-└── ParseError       HTML yapısının beklenenden farklı olması veya DOM bozulması
-```
+## Arama
 
-Örnek Hata Yakalama Kalıbı:
-
-```python
-from resmi_gazete_cli import ResmiGazeteClient
-from resmi_gazete_cli.scraper.client import NotFoundError, NetworkError, ScraperError
-
-async with ResmiGazeteClient() as client:
-    try:
-        gazette = await client.get_gazette_by_date("01.01.1920")
-    except NotFoundError:
-        print("Belirtilen tarihte yayımlanmış gazete sayısı bulunamadı.")
-    except NetworkError as e:
-        print(f"Bağlantı kurulamadı: {e}")
-    except ScraperError as e:
-        print(f"Genel kazıma hatası: {e}")
-```
-
----
-
-## Kod Tarifleri
-
-### Tüm İlan Başlıklarını Düz Liste Haline Getirme
+SDK'da `mevzuat_turu` alanı kod bekler; kısayolları `resolve_mevzuat_turu` çevirir.
 
 ```python
 import asyncio
+
+from resmi_gazete_cli import ResmiGazeteClient, SearchCriteria
+from resmi_gazete_cli.scraper.normalization import resolve_mevzuat_turu
+
+
+async def search_tebligler():
+    criteria = SearchCriteria(
+        kelime="vergi",
+        mevzuat_turu=resolve_mevzuat_turu("tebliğ"),
+        baslangic_tarihi="01.11.2026",
+        bitis_tarihi="30.11.2026",
+        page_size=25,
+    )
+    async with ResmiGazeteClient() as client:
+        response = await client.search(criteria)
+
+    if response.error:
+        raise SystemExit(response.error)
+    print(f"{response.total_count} kayıt")
+    for item in response.results:
+        print(item.tarih, item.konu)
+
+
+if __name__ == "__main__":
+    asyncio.run(search_tebligler())
+```
+
+## Belge okuma
+
+```python
+import asyncio
+
 from resmi_gazete_cli import ResmiGazeteClient
 
-async def extract_all_titles():
-    async with ResmiGazeteClient() as client:
-        today = await client.get_todays_gazette()
-        all_titles = [
-            item.title
-            for cat in today.categories
-            for item in cat.items
-        ]
-        return all_titles
+URL = "https://www.resmigazete.gov.tr/eskiler/2026/12/20261224-2.htm"
 
-titles = asyncio.run(extract_all_titles())
-print(f"Bugün toplam {len(titles)} adet mevzuat/karar yayımlandı.")
+
+async def read_document():
+    async with ResmiGazeteClient() as client:
+        document = await client.get_document_content(URL)
+
+    if document.error:
+        raise SystemExit(document.error)
+    print(document.icerik[:500])
+    print(document.provenance.sha256)
+
+
+if __name__ == "__main__":
+    asyncio.run(read_document())
 ```
+
+PDF belgelerde metin `document.pages` içinde sayfa sayfa da bulunur. `pdf` eki kurulu değilse `icerik` alanı belge metni yerine kurulum yönlendirmesi taşır ve `provenance` boş kalır.
+
+## Arşive belge metni ekleme
+
+`archive sync` yalnızca fihristi saklar. Metni de aranabilir yapmak için belgeyi `body_text` ile ekleyin:
+
+```python
+import asyncio
+
+from resmi_gazete_cli import ArchiveStore, ResmiGazeteClient
+
+
+async def archive_regulations():
+    async with ResmiGazeteClient(rate_limit=2) as client:
+        gazette = await client.get_todays_gazette()
+        with ArchiveStore() as store:
+            for item in gazette.items:
+                if "YÖNETMELİK" not in (item.kategori or "") or not item.link:
+                    continue
+                document = await client.get_document_content(item.link)
+                if document.provenance and not document.error:
+                    store.upsert_document(
+                        item.to_canonical(), body_text=document.icerik
+                    )
+
+
+if __name__ == "__main__":
+    asyncio.run(archive_regulations())
+```
+
+`sync_archive`, `backfill_archive` ve `ArchiveStore.search_fts` CLI komutlarının SDK karşılıklarıdır.
+
+## Modeller
+
+| Model | Alanlar |
+| --- | --- |
+| `DailyGazette` | `tarih`, `sayi`, `mukerrer`, `mukerrer_no`, `items`, `status`, `error` |
+| `GazetteItem` | `tarih`, `sayi`, `bolum`, `alt_kategori`, `kategori`, `baslik`, `link` |
+| `SearchCriteria` | `kelime`, `baslangic_tarihi`, `bitis_tarihi`, `sayi`, `mevzuat_sayisi`, `mukerrer`, `mevzuat_turu`, `kurum_kodu`, `page`, `page_size` |
+| `SearchResponse` | `total_count`, `page`, `page_size`, `results`, `status`, `error` |
+| `SearchResultItem` | `konu`, `mevzuat_adi`, `resmi_gazete_sayisi`, `kanun_karar_no`, `tarih`, `mukerrer`, `mukerrer_sayisi`, `url` |
+| `GazetteDocument` | `url`, `content_type`, `icerik`, `pages`, `provenance`, `status`, `error` |
+| `DocumentDownloadResult` | `url`, `saved_path`, `provenance`, `status`, `error` |
+| `DocumentProvenance` | `source_url`, `fetched_at`, `sha256`, `content_length`, `encoding`, `content_type` |
+| `CanonicalDocument` | `document_id`, `baslik`, `tarih`, `sayi`, `mukerrer`, `mukerrer_no`, `bolum`, `alt_kategori`, `kategori`, `mevzuat_adi`, `kanun_karar_no`, `url`, `source` |
+
+`GazetteItem` ve `SearchResultItem`, `to_canonical()` ile ortak `CanonicalDocument` modeline dönüşür. `document_id` belge adresinden türetilir ve çalıştırmalar arasında değişmez.
+
+## Hata yönetimi
+
+İstemci ağ ve kaynak hatalarında istisna fırlatmaz. Her sonuçta `error` ve `status` alanlarını denetleyin.
+
+| `FetchStatus` | Anlamı |
+| --- | --- |
+| `SUCCESS` | İstek tamamlandı |
+| `NOT_PUBLISHED` | O tarihte sayı bulunamadı |
+| `NOT_FOUND` | Kaynak 404 döndürdü |
+| `SOURCE_UNAVAILABLE` | Zaman aşımı, bağlantı veya sunucu hatası |
+| `SCHEMA_CHANGED` | Yanıt beklenen yapıda değil |
+| `SECURITY_BLOCKED` | Adres, yönlendirme veya boyut denetimi isteği durdurdu |
+| `INVALID_INPUT` | Tarih veya arama parametresi geçersiz |
+| `PARTIAL` | Sonuç eksik ayrıştırıldı |
+| `ERROR` | Sınıflandırılamayan hata |
+
+`SearchCriteria` gibi modelleri geçersiz değerle kurmak ise Pydantic `ValidationError` fırlatır; örneğin `page_size=500`.

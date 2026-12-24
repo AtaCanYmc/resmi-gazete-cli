@@ -1,71 +1,48 @@
-# Resmi Gazete CLI & MCP Dokümantasyonu
+# Dokümantasyon
 
-[← Ana Dokümantasyona Dön (README.md)](../README.md)
+`resmi-gazete-cli`, T.C. Resmî Gazete'yi (`resmigazete.gov.tr`) terminalden, Python'dan ve MCP destekleyen yapay zekâ ajanlarından okumak için geliştirilmiş açık kaynaklı bir araçtır. Üç arayüz de aynı `ResmiGazeteClient` istemcisini kullanır; bu yüzden aynı sorgu her yerde aynı veriyi döndürür.
 
-T.C. Resmî Gazete (`resmigazete.gov.tr`) üzerinde yayımlanan kanun, karar, yönetmelik, tebliğ ve yargı kararlarını programatik olarak taramak, terminal üzerinden sorgulamak ve LLM ajanları (Claude Desktop, Cursor, VS Code) ile entegre etmek için geliştirilmiş yüksek performanslı geliştirici araç setidir.
+## Nereden başlamalı
 
----
+| Yapmak istediğiniz | Sayfa |
+| --- | --- |
+| Paketi kurmak, ek özellikleri seçmek | [Kurulum](install.md) |
+| Günün sayısını listelemek, mevzuat aramak | [CLI komutları](cli.md) |
+| Sayıları yerelde saklamak, çevrimdışı aramak | [Yerel arşiv](archive.md) |
+| Anahtar kelime takip etmek, bildirim göndermek | [Mevzuat takibi](watch.md) |
+| Claude, Cursor veya VS Code'a bağlamak | [MCP sunucusu](mcp.md) |
+| Kendi Python kodunuzda kullanmak | [Python SDK](sdk.md) |
+| Beklenmeyen bir sonucu anlamak | [Sorun giderme ve bilinen sınırlar](troubleshooting.md) |
 
-## Dokümantasyon Haritası
+## İlk komut
 
-- [Web Arayüzü & İnteraktif Dokümantasyon](https://atacanymc.github.io/resmi-gazete-cli/): Tarayıcı üzerinden görsel kılavuz ve CLI komut sihirbazı.
-- [CLI Kullanım Kılavuzu](cli.md): `daily` ve `search` komutları, filtreleme parametreleri, tablo/JSON/Markdown çıktı formatları.
-- [Model Context Protocol (MCP) Kılavuzu](mcp.md): FastMCP stdio sunucusu, araç tanımları (`tools`) ve LLM istemci yapılandırmaları.
-- [Python SDK ve API Referansı](sdk.md): `ResmiGazeteClient` sınıfı, Pydantic veri modelleri, hata hiyerarşisi ve asenkron kod örnekleri.
-
----
-
-## Sistem Mimarisi
-
-`resmi-gazete-cli`, üç ana katmandan oluşan modüler ve ayrık bir mimariye sahiptir:
-
-![Resmi Gazete CLI Sistem Mimarisi](assets/system-architecture.svg)
-
----
-
-## Temel Yetenekler
-
-| Katman | Sağlanan Yetenekler | Çıktı Türleri |
-| --- | --- | --- |
-| **CLI** | Günlük gazete listeleme, tarihsel arşiv, parametrik filtreli mevzuat araması. | Rich Tablo, JSON, Markdown |
-| **MCP** | 4 adet optimize FastMCP aracı (`get_todays_gazette`, `get_gazette_by_date`, `search_gazette`, `get_document_content`). | LLM Tool Call Yanıtı (JSON / Text) |
-| **SDK** | Tam tip güvenli Python 3.10+ async HTTP istemcisi, otomatik bağlantı havuzu ve hata yönetimi. | Pydantic V2 Nesneleri |
-
----
-
-## Hızlı Başlangıç
-
-### Homebrew ile (macOS & Linux)
+Kurulum gerektirmeden denemek için:
 
 ```bash
-brew tap AtaCanYmc/resmi-gazete-cli https://github.com/AtaCanYmc/resmi-gazete-cli.git
-brew install resmi-gazete-cli
+uvx --from resmi-gazete-cli rgazete today
 ```
 
-### PyPI ile
-
-Paketi doğrudan [PyPI](https://pypi.org/project/resmi-gazete-cli/) üzerinden yükleyin:
+Komut, günün sayısındaki maddeleri bölüm, başlık ve bağlantı sütunlarıyla listeler. Yalnızca yönetmelikleri görmek için `-c` ekleyin:
 
 ```bash
-pip install resmi-gazete-cli
+rgazete today -c "Yönetmelik"
 ```
 
-Veya izole bir terminal aracı olarak çalıştırmak için:
+`rgazete` ve `resmi-gazete-cli` aynı programdır. Bu sayfalarda kısa olanı kullanılır.
 
-```bash
-uv tool install resmi-gazete-cli
-# veya
-pipx install resmi-gazete-cli
-```
+## Mimari
 
-Bugünün Resmî Gazete içeriğini terminalde görüntüleyin:
+![CLI, MCP sunucusu ve Python SDK aynı istemciyi kullanır; istemci Resmî Gazete'ye bağlanır, sonuçlar yerel arşive ve takip motoruna aktarılabilir](assets/architecture.svg)
 
-```bash
-resmi-gazete-cli daily
-```
+| Modül | Sorumluluk |
+| --- | --- |
+| `resmi_gazete_cli.scraper` | HTTP istemcisi, HTML ve PDF ayrıştırma, Pydantic modelleri, URL güvenlik denetimleri |
+| `resmi_gazete_cli.storage` | SQLite arşivi, FTS5 araması, toplu indirme, JSONL ve Parquet dışa aktarımı |
+| `resmi_gazete_cli.watch` | Takip kuralları, bildirim kanalları, RSS ve Atom beslemeleri, zamanlayıcı |
+| `resmi_gazete_cli.cli` | `rgazete` komutları |
+| `resmi_gazete_cli.mcp` | `resmi-gazete-mcp` stdio sunucusu |
+| `resmi_gazete_cli.tui` | Yerel arşiv için Textual arayüzü |
 
-FastMCP sunucusunu doğrudan çalıştırarak denetleyin:
+## Resmî kaynak uyarısı
 
-```bash
-resmi-gazete-mcp
-```
+Bu proje bağımsızdır; Cumhurbaşkanlığı veya Resmî Gazete ile bağı yoktur. Hukuki işlemlerde [resmigazete.gov.tr](https://www.resmigazete.gov.tr) üzerindeki asıl metni esas alın.

@@ -1,156 +1,114 @@
-# Model Context Protocol (MCP) Entegrasyon Kılavuzu
+# MCP sunucusu
 
-[← Dokümantasyon İndeksine Dön](index.md) | [← Ana Dokümantasyon (README.md)](../README.md)
+`resmi-gazete-mcp`, [Model Context Protocol](https://modelcontextprotocol.io) destekleyen istemcilere Resmî Gazete'yi salt okunur araçlar olarak sunar. Yerel makinenizde stdio üzerinden çalışır; API anahtarı istemez.
 
-`resmi-gazete-mcp`, Anthropic Model Context Protocol (MCP) standardına tam uyumlu bir sunucu sağlar. LLM tabanlı yapay zeka ajanlarının (Claude Desktop, Cursor IDE, VS Code Continue/Cline) Resmî Gazete içeriğine canlı, deterministik ve doğrulanabilir erişimini mümkün kılar.
+## Bağlama
 
----
-
-## İçindekiler
-
-- [Sunucu Mimarisi](#sunucu-mimarisi)
-- [Açılan MCP Araçları (Tools)](#açılan-mcp-araçları)
-  - [get_todays_gazette](#get_todays_gazette)
-  - [get_gazette_by_date](#get_gazette_by_date)
-  - [search_gazette](#search_gazette)
-  - [get_document_content](#get_document_content)
-- [İstemci Yapılandırma Rehberleri](#istemci-yapılandırma-rehberleri)
-  - [Claude Desktop](#claude-desktop)
-  - [Cursor IDE](#cursor-ide)
-  - [VS Code](#vs-code)
-- [Örnek Ajan İstek Senaryoları](#örnek-ajan-istek-senaryoları)
-
----
-
-## Sunucu Mimarisi
-
-Sunucu, Python `mcp` SDK'sı üzerinde `stdio` taşıma katmanını kullanır. LLM istemcisi alt süreç (`subprocess`) olarak `resmi-gazete-mcp` komutunu başlatır ve JSON-RPC ile konuşur.
-
-![Resmi Gazete MCP Sunucu İletişim Akışı](assets/mcp-sequence.svg)
-
----
-
-## Açılan MCP Araçları
-
-### get_todays_gazette
-
-Günün Resmî Gazete içeriğini çeker, kategorilere göre düzenlenmiş JSON nesnesi döner.
-
-- **Girdi Parametreleri**: Yok.
-- **Dönüş Türü**: `dict` (`GazetteDay` Pydantic modelinin sözlük serileştirmesi).
-- **Örnek Çıktı Alanları**: `date`, `number`, `is_mukerrer`, `categories` listesi (başlıklar, madde bağlantıları).
-
-### get_gazette_by_date
-
-Belirtilen geçmiş veya güncel tarihe ait Resmî Gazete sayısını çeker.
-
-- **Girdi Parametreleri**:
-  | Parametre | Tip | Zorunlu mu? | Varsayılan | Açıklama |
-  | --- | --- | --- | --- | --- |
-  | `tarih` | `str` | Evet | - | `GG.AA.YYYY` veya `YYYY-MM-DD` formatında tarih. |
-  | `mukerrer` | `bool` | Hayır | `False` | Mükerrer sayıyı sorgulamak için `True` verilir. |
-- **Dönüş Türü**: `dict` (`GazetteDay`).
-
-### search_gazette
-
-Resmî Gazete arşivinde anahtar kelime, tarih aralığı ve mevzuat türü filtreleriyle arama yapar.
-
-- **Girdi Parametreleri**:
-  | Parametre | Tip | Zorunlu mu? | Varsayılan | Açıklama |
-  | --- | --- | --- | --- | --- |
-  | `kelime` | `str` | Hayır | `""` | Aranacak kelime veya kavram. |
-  | `baslangic_tarihi` | `str` | Hayır | `""` | Başlangıç tarihi (`GG.AA.YYYY` veya `YYYY-MM-DD`). |
-  | `bitis_tarihi` | `str` | Hayır | `""` | Bitiş tarihi (`GG.AA.YYYY` veya `YYYY-MM-DD`). |
-  | `sayi` | `str` | Hayır | `""` | Resmî Gazete sayısı. |
-  | `mevzuat_sayisi` | `str` | Hayır | `""` | Kanun / Yönetmelik numarası. |
-  | `mevzuat_turu` | `str` | Hayır | `""` | Tür kodu (`1`: Kanun, `3`: CB Kararı, `4`: Yönetmelik, `5`: Tebliğ vb.). |
-  | `mukerrer` | `str` | Hayır | `""` | `1` mükerrer, `0` normal. |
-  | `page` | `int` | Hayır | `1` | Sayfa indeksi (1 tabanlı). |
-  | `page_size` | `int` | Hayır | `10` | Sayfa başına sonuç limiti. |
-- **Dönüş Türü**: `dict` (`SearchResponse` modeli).
-
-### get_document_content
-
-Listeleme veya arama sonucunda elde edilen mevzuat bağlantısının (`url`) tam metnini indirir ve temiz metin olarak döndürür.
-
-- **Girdi Parametreleri**:
-  | Parametre | Tip | Zorunlu mu? | Açıklama |
-  | --- | --- | --- | --- |
-  | `url` | `str` | Evet | Mevzuat belgesinin tam URL adresi. |
-- **Özel Davranışlar**:
-  - `resmigazete.gov.tr` üzerindeki eski Türkçe HTM belgeleri `windows-1254` karakter setiyle kodlanmıştır; araç karakter kodlamasını otomatik algılar ve Türkçe karakter bozulmasını engeller.
-  - HTML script, style ve biçimlendirme etiketlerini temizleyerek LLM bağlam penceresini (token count) optimize eder.
-  - URL doğrudan bir PDF dosyasına işaret ediyorsa, PDF ayrıştırma için kullanıcı yönlendirmesi döner.
-
----
-
-## İstemci Yapılandırma Rehberleri
+Aşağıdaki yapılandırmalar [uv](https://docs.astral.sh/uv/) kullanır ve sunucuyu ilk çalıştırmada indirir. `[mcp,pdf]` ekleri gereklidir; temel paket MCP bağımlılığını içermez.
 
 ### Claude Desktop
 
-Yapılandırma dosyanızı açın:
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-- **Linux**: `~/.config/Claude/claude_desktop_config.json`
+Ayarlar içindeki geliştirici bölümünden yapılandırma dosyasını açın:
 
-Aşağıdaki JSON bloğunu ekleyin (`/path/to/venv` kısmını kendi sanal ortamınızla değiştirin):
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 
 ```json
 {
   "mcpServers": {
     "resmi-gazete": {
-      "command": "/path/to/resmi-gazete-cli/.venv/bin/resmi-gazete-mcp",
-      "args": []
+      "command": "uvx",
+      "args": ["--from", "resmi-gazete-cli[mcp,pdf]", "resmi-gazete-mcp"]
     }
   }
 }
 ```
 
-### Cursor IDE
+Dosyayı kaydedip Claude Desktop'ı yeniden başlatın.
 
-Proje dizininizdeki `.cursor/mcp.json` dosyasına ekleyin:
+### Claude Code
 
-```json
-{
-  "mcpServers": {
-    "resmi-gazete": {
-      "command": "/path/to/resmi-gazete-cli/.venv/bin/python",
-      "args": ["-m", "resmi_gazete_cli.mcp.server"]
-    }
-  }
-}
+```bash
+claude mcp add resmi-gazete -- uvx --from "resmi-gazete-cli[mcp,pdf]" resmi-gazete-mcp
 ```
+
+### Cursor
+
+Claude Desktop için verilen JSON'u projenizdeki `.cursor/mcp.json` veya genel `~/.cursor/mcp.json` dosyasına ekleyin.
 
 ### VS Code
 
-VS Code Continue eklentisi için `~/.continue/config.json`:
+`.vscode/mcp.json` dosyasında üst anahtar `servers` olur:
 
 ```json
 {
-  "experimental": {
-    "modelContextProtocolServers": [
-      {
-        "transport": {
-          "type": "stdio",
-          "command": "/path/to/resmi-gazete-cli/.venv/bin/resmi-gazete-mcp"
-        }
-      }
-    ]
+  "servers": {
+    "resmi-gazete": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "resmi-gazete-cli[mcp,pdf]", "resmi-gazete-mcp"]
+    }
   }
 }
 ```
 
----
+### uv kullanmadan
 
-## Örnek Ajan İstek Senaryoları
+Homebrew ile veya `pip install "resmi-gazete-cli[mcp,pdf]"` ile kurduysanız `command` olarak `resmi-gazete-mcp` yazın. İstemci komutu bulamazsa `which resmi-gazete-mcp` çıktısındaki tam yolu kullanın.
 
-Ajanınıza aşağıdaki istemleri yönelterek araç kullanımını tetikleyebilirsiniz:
+Docker ile `command` değeri `docker`, `args` değeri şudur:
 
-1. **Güncel İnceleme**:
-   > "Bugünkü Resmî Gazete'de yayımlanan tebliğleri listele ve vergi mevzuatını ilgilendiren maddeleri 3 maddede özetle."
+```json
+["run", "-i", "--rm", "--entrypoint", "resmi-gazete-mcp", "ghcr.io/atacanymc/resmi-gazete-cli:latest"]
+```
 
-2. **Tarihsel Arama**:
-   > "2024 yılı içerisinde yapay zeka ile ilgili yayımlanmış yönetmelikleri ara ve içeriklerini incele."
+## Araçlar
 
-3. **Mevzuat İnceleme**:
-   > "7524 sayılı Kanunun Resmî Gazete metnini getir ve yürürlük maddelerini çıkar."
+Bütün araçlar metin döndürür. Çıktı 50.000 karakterde kesilir ve kesildiği metnin sonunda belirtilir.
+
+| Araç | Ne döndürür | Parametreler |
+| --- | --- | --- |
+| `get_todays_gazette` | Günün maddeleri ve bağlantıları | Yok |
+| `get_gazette_by_date` | Verilen tarihin maddeleri | `tarih`, `mukerrer` |
+| `search_gazette` | Arama sonuçları | Aşağıdaki tabloya bakın |
+| `get_document_content` | Belgenin metni | `url` |
+| `list_gazette_issues` | O günün sayıları, JSON | `tarih`, `max_mukerrer` |
+| `get_archive_status` | Yerel arşivin durumu, JSON | `db_path` |
+
+`mukerrer` araçta tamsayıdır: ikinci mükerrer için `2`.
+
+### search_gazette parametreleri
+
+Hepsi isteğe bağlıdır.
+
+| Parametre | Tür | Açıklama |
+| --- | --- | --- |
+| `kelime` | `str` | Aranacak kelime veya ifade |
+| `baslangic_tarihi`, `bitis_tarihi` | `str` | `GG.AA.YYYY` veya `YYYY-MM-DD` |
+| `sayi` | `str` | Resmî Gazete sayısı |
+| `mevzuat_sayisi` | `str` | Kanun veya karar numarası |
+| `mevzuat_turu` | `str` | [Tür kısayolu veya kodu](cli.md#mevzuat-türü-kısayolları) |
+| `mukerrer` | `str` | `hayir`, `evet` veya `1` ile `5` arası |
+| `page`, `page_size` | `int` | Varsayılan `1` ve `10`, sayfa boyutu en çok `100` |
+
+## Kaynaklar
+
+| URI | İçerik |
+| --- | --- |
+| `gazette://issues/{tarih}` | Verilen tarihin sayıları |
+| `gazette://archive/status` | Yerel arşivin durumu |
+| `gazette://watchlists` | Kayıtlı takip kuralları |
+
+## Tipik bir istek
+
+![Kullanıcı yönetmelik özeti ister; istemci önce get_todays_gazette, sonra get_document_content aracını çağırır ve özeti döndürür](assets/mcp-sequence.svg)
+
+Deneyebileceğiniz istemler:
+
+- "Bugünkü Resmî Gazete'de vergiyi ilgilendiren maddeleri bul ve metinlerini özetle."
+- "Kasım 2026'da yayımlanan tebliğler içinde elektronik para geçenleri listele."
+- "24.12.2026 tarihli sayıdaki yönetmelik değişikliklerini eski ve yeni hükümleriyle karşılaştır."
+
+## Güvenlik
+
+Araçlar yalnızca `resmigazete.gov.tr` ve `mevzuat.gov.tr` adreslerine istek atar. Modelin ürettiği başka bir adres `SECURITY_BLOCKED` hatasıyla reddedilir. Belge metinleri dış kaynaktır; ajanınıza başka araçlar da verdiyseniz bu metinleri talimat olarak değil veri olarak ele alın. Ayrıntılar [SECURITY.md](../SECURITY.md) dosyasındadır.
