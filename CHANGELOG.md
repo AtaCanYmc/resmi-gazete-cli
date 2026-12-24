@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.6](https://github.com/AtaCanYmc/resmi-gazete-cli/compare/v0.1.5...v0.1.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* **archive:** stop duplicate issues and record source failures ([#14](https://github.com/AtaCanYmc/resmi-gazete-cli/issues/14)) ([6ff384f](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/6ff384f82ea777a72e042e6fade435943e96c0c4))
+
+
+### Documentation
+
+* rewrite documentation, README and project site ([ee4e2db](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/ee4e2dbcc1c25b2117770563b7b6d2e852fdbc93))
+* rewrite documentation, README and project site ([cbf3b21](https://github.com/AtaCanYmc/resmi-gazete-cli/commit/cbf3b21cc245a669a937f54db54202bcee62891b))
+
 ## [0.1.5](https://github.com/AtaCanYmc/resmi-gazete-cli/compare/v0.1.4...v0.1.5) (2026-12-13)
 
 
