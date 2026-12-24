@@ -29,6 +29,9 @@ async def backfill_archive(
     """
     Belirtilen tarih aralığındaki tüm Resmi Gazete sayılarını checkpoint desteğiyle
     yerel arşive indirir. `resume=True` iken tamamlanmış günler atlanır.
+
+    Hatalı günler `FAILED` olarak işaretlenir. Bugün ve sonrası, yeni sayı veya mükerrer
+    yayımlanabileceği için `PENDING` kalır; ikisi de sonraki çalıştırmada yeniden denenir.
     """
     start_iso = normalize_iso_date(start_date)
     end_iso = normalize_iso_date(end_date)
@@ -36,11 +39,12 @@ async def backfill_archive(
 
     cur = datetime.date.fromisoformat(start_iso)
     end = datetime.date.fromisoformat(end_iso)
+    today = datetime.date.today()
     report = ArchiveSyncReport()
 
     while cur <= end:
         day_iso = cur.isoformat()
-        if resume:
+        if resume and cur < today:
             cp = store.get_checkpoint(day_iso)
             if cp and cp.get("status") == "COMPLETED":
                 report.skipped_dates += 1
@@ -54,10 +58,18 @@ async def backfill_archive(
             for gazette in valid_issues:
                 day_docs += store.upsert_gazette(gazette, issue_date_iso=day_iso)
 
-            store.set_checkpoint(day_iso, "COMPLETED", issues_count=len(valid_issues))
-            report.synced_dates += 1
             report.issues_saved += len(valid_issues)
             report.documents_saved += day_docs
+
+            failures = [g.error for g in issues if g.error]
+            if failures:
+                error = "; ".join(failures)
+                store.set_checkpoint(day_iso, "FAILED", issues_count=len(valid_issues), error=error)
+                report.errors.append(f"{day_iso}: {error}")
+            else:
+                status = "COMPLETED" if cur < today else "PENDING"
+                store.set_checkpoint(day_iso, status, issues_count=len(valid_issues))
+                report.synced_dates += 1
         except Exception as exc:
             err_msg = f"{day_iso}: {exc}"
             store.set_checkpoint(day_iso, "FAILED", error=str(exc))

@@ -14,7 +14,13 @@ from resmi_gazete_cli.scraper.models import (
     SearchResponse,
     SearchResultItem,
 )
-from resmi_gazete_cli.scraper.normalization import safe_iso_date, tr_lower, validate_date_range
+from resmi_gazete_cli.scraper.normalization import (
+    MEVZUAT_CATEGORY_STEMS,
+    resolve_mevzuat_turu,
+    safe_iso_date,
+    tr_lower,
+    validate_date_range,
+)
 
 DEFAULT_ARCHIVE_PATH = pathlib.Path.home() / ".resmi-gazete-cli" / "archive.db"
 
@@ -125,6 +131,7 @@ class ArchiveStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path))
         self._conn.row_factory = sqlite3.Row
+        self._conn.create_function("normalize_tr", 1, normalize_fts_text, deterministic=True)
         self._conn.execute("PRAGMA journal_mode=WAL;")
         self._conn.execute("PRAGMA foreign_keys=ON;")
         self._conn.execute("PRAGMA synchronous=NORMAL;")
@@ -386,8 +393,9 @@ class ArchiveStore:
             where_clauses.append("d.sayi = ?")
             params.append(str(sayi).strip())
         if mevzuat_adi:
-            where_clauses.append("LOWER(COALESCE(d.mevzuat_adi, d.kategori, '')) LIKE ?")
-            params.append(f"%{tr_lower(mevzuat_adi)}%")
+            stem = MEVZUAT_CATEGORY_STEMS.get(resolve_mevzuat_turu(mevzuat_adi))
+            where_clauses.append("instr(normalize_tr(COALESCE(d.mevzuat_adi, d.kategori, '')), ?) > 0")
+            params.append(stem or normalize_fts_text(mevzuat_adi.strip()))
 
         norm_q = normalize_fts_query(query)
         offset = (max(1, page) - 1) * max(1, page_size)

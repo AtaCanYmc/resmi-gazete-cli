@@ -89,6 +89,28 @@ async def test_get_gazette_by_date_success():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("header_date, matches", [
+    ("17 Kasım 2026", True),
+    ("17 KASIM 2026", True),
+    ("16 Kasım 2026", False),
+    ("17 Ağustos 2026", False),
+    ("17 Bilinmeyen 2026", True),
+])
+async def test_get_gazette_by_date_rejects_other_dates(header_date, matches):
+    """Farklı tarihli sayı NOT_PUBLISHED olmalı; çözülemeyen tarih reddedilmemeli."""
+    html_mock = (
+        f'<div class="tarih">{header_date} Tarihli ve 33433 Sayılı Resmî Gazete</div>'
+        '<div class="html-content"><div class="fihrist-item"><a href="/a.htm">Test Kararı</a></div></div>'
+    )
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, text=html_mock))
+    async with ResmiGazeteClient(transport=transport) as client:
+        gazette = await client.get_gazette_by_date("17.11.2026")
+
+    assert gazette.status == (FetchStatus.SUCCESS if matches else FetchStatus.NOT_PUBLISHED)
+    assert len(gazette.items) == (1 if matches else 0)
+
+
+@pytest.mark.asyncio
 async def test_get_gazette_by_date_invalid_format():
     """Geçersiz tarih girildiğinde hata mesajı döndürülmesi."""
     client = ResmiGazeteClient()

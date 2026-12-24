@@ -33,6 +33,7 @@ from .models import (
 )
 from .normalization import (
     normalize_iso_date,
+    parse_tr_long_date,
     safe_iso_date,
     to_tr_date_format,
     validate_date_range,
@@ -488,7 +489,12 @@ class ResmiGazeteClient:
 
         gazette = await self._fetch_and_parse(url)
 
-        if not gazette.error and not gazette.items and not gazette.tarih:
+        # Kaynak, yayımlanmamış bir tarih için en son sayıyı döndürebilir.
+        published = parse_tr_long_date(gazette.tarih)
+        wrong_date = published is not None and published.isoformat() != iso_date
+        is_empty = not gazette.items and not gazette.tarih
+
+        if not gazette.error and (is_empty or wrong_date):
             return DailyGazette(
                 status=FetchStatus.NOT_PUBLISHED,
                 error=f"Belirtilen tarihte ({iso_date}) yayımlanmış Resmi Gazete sayısı bulunamadı.",
@@ -545,17 +551,27 @@ class ResmiGazeteClient:
         *,
         max_mukerrer: int = 5,
     ) -> List[DailyGazette]:
-        """Belirtilen tarihe ait normal ve tüm mükerrer Resmi Gazete sayılarını keşfeder."""
+        """
+        Belirtilen tarihe ait normal ve tüm mükerrer Resmi Gazete sayılarını keşfeder.
+
+        Yayımlanmamış gün için boş liste döner. Kaynağa ulaşılamaması gibi hatalar,
+        `error` alanı dolu bir kayıt olarak listenin sonunda yer alır.
+        """
         issues: List[DailyGazette] = []
         primary = await self.get_gazette_by_date(tarih)
-        if primary.status == FetchStatus.INVALID_INPUT:
+        if primary.error and primary.status != FetchStatus.NOT_PUBLISHED:
             return [primary]
-        if not primary.error and (primary.items or primary.tarih):
+        if not primary.error:
             issues.append(primary)
 
         for muk_no in range(1, max(0, max_mukerrer) + 1):
             supp = await self.get_gazette_by_date(tarih, mukerrer=muk_no)
-            if supp.error or (not supp.items and not supp.tarih):
+            if supp.error:
+                if supp.status not in (FetchStatus.NOT_PUBLISHED, FetchStatus.NOT_FOUND):
+                    issues.append(supp)
+                break
+            # Kaynak, bulunmayan mükerrer numarası için normal bir sayıyı döndürür.
+            if not supp.mukerrer or supp in issues:
                 break
             issues.append(supp)
 

@@ -79,10 +79,30 @@ def test_cli_doctor_and_completion(tmp_path):
     assert "optional_extras" in report
     assert report["archive_integrity"]["ok"] is True
 
+    res_text = runner.invoke(cli, ["doctor", "--db", str(db_file)])
+    assert res_text.exit_code == 0
+    for name in ("mcp", "pdf", "tui", "parquet"):
+        assert f"extra[{name}]" in res_text.output
+
     for shell in ("bash", "zsh", "fish"):
         res_comp = runner.invoke(cli, ["completion", shell])
         assert res_comp.exit_code == 0
         assert "_RGAZETE_COMPLETE" in res_comp.output
+
+
+def test_cli_issues_reports_incomplete_mukerrer_scan():
+    """Mükerrer denetimi hata verirse bulunan sayılar listelenmeli ve komut 1 ile çıkmalı."""
+    found = [
+        DailyGazette(tarih="18 Kasım 2026", sayi="33434"),
+        DailyGazette(status=FetchStatus.SOURCE_UNAVAILABLE, error="Bağlantı hatası"),
+    ]
+    with patch("resmi_gazete_cli.scraper.client.ResmiGazeteClient.discover_issues", new_callable=AsyncMock) as m:
+        m.return_value = found
+        res = CliRunner().invoke(cli, ["issues", "-d", "18.11.2026"])
+    assert res.exit_code == 1
+    assert "33434" in res.output
+    assert "Bağlantı hatası" in res.output
+    assert "2." not in res.output
 
 
 def test_tui_missing_textual_exits_gracefully(monkeypatch, tmp_path):
