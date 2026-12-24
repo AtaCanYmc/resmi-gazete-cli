@@ -149,6 +149,42 @@ async def test_discover_issues_normal_and_mukerrer():
 
 
 @pytest.mark.asyncio
+async def test_discover_issues_ignores_fallback_and_repeated_issues():
+    """Kaynağın bulunmayan mükerrer için döndürdüğü normal veya yinelenen sayı listeye girmemeli."""
+    normal_html = (FIXTURES_DIR / "daily_normal.html").read_text(encoding="utf-8")
+    mukerrer_html = (FIXTURES_DIR / "daily_mukerrer.html").read_text(encoding="utf-8")
+
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, text=normal_html))
+    async with ResmiGazeteClient(max_retries=0, transport=transport) as client:
+        assert len(await client.discover_issues("18.11.2026")) == 1
+
+    transport = httpx.MockTransport(
+        lambda req: httpx.Response(200, text=mukerrer_html if "mukerrer=" in str(req.url) else normal_html)
+    )
+    async with ResmiGazeteClient(max_retries=0, transport=transport) as client:
+        issues = await client.discover_issues("18.11.2026")
+    assert [i.mukerrer for i in issues] == [False, True]
+
+
+@pytest.mark.asyncio
+async def test_discover_issues_reports_source_errors():
+    """Normal veya mükerrer sayı alınırken oluşan kaynak hatası sonuçtan düşürülmemeli."""
+    normal_html = (FIXTURES_DIR / "daily_normal.html").read_text(encoding="utf-8")
+
+    transport = httpx.MockTransport(lambda req: httpx.Response(503))
+    async with ResmiGazeteClient(max_retries=0, transport=transport) as client:
+        issues = await client.discover_issues("18.11.2026")
+    assert [i.status for i in issues] == [FetchStatus.SOURCE_UNAVAILABLE]
+
+    transport = httpx.MockTransport(
+        lambda req: httpx.Response(503) if "mukerrer=" in str(req.url) else httpx.Response(200, text=normal_html)
+    )
+    async with ResmiGazeteClient(max_retries=0, transport=transport) as client:
+        issues = await client.discover_issues("18.11.2026")
+    assert [i.status for i in issues] == [FetchStatus.SUCCESS, FetchStatus.SOURCE_UNAVAILABLE]
+
+
+@pytest.mark.asyncio
 async def test_download_document_atomic_and_safe(tmp_path):
     """Belgenin atomik indirilmesi, SHA-256 doğrulaması ve path traversal koruması (DOC-07)."""
     payload = b"<html><body>Resmi Gazete Belgesi</body></html>"

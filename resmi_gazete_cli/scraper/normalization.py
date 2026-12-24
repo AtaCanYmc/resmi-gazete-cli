@@ -24,6 +24,22 @@ MEVZUAT_ALIASES = {
     "atama": "0280",
 }
 
+# Resmi koda karşılık gelen kategori adlarının tekil/çoğul ortak kökü (normalize edilmiş).
+MEVZUAT_CATEGORY_STEMS = {
+    "0010": "kanun",
+    "0010.02": "anayasa",
+    "0010.03": "cumhurbaskanligi kararname",
+    "0010.04": "cumhurbaskani karar",
+    "0280": "atama karar",
+    "0450.01": "yonetmelik",
+    "0490": "genelge",
+    "0500": "teblig",
+    "0540": "anayasa mahkemesi karar",
+    "0550": "yargitay",
+    "0560": "danistay",
+    "0610": "sayistay",
+}
+
 MUKERRER_ALIASES = {
     "hayir": "HAYIR",
     "false": "HAYIR",

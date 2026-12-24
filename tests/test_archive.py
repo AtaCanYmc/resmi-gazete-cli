@@ -1,3 +1,4 @@
+import datetime
 import json
 import pytest
 import httpx
@@ -126,6 +127,107 @@ async def test_backfill_archive_with_checkpoint_resume(tmp_path):
             assert report2.synced_dates == 0
             assert report2.skipped_dates == 2
             assert calls["count"] == first_calls
+
+
+@pytest.mark.asyncio
+async def test_backfill_records_source_failure_and_retries(tmp_path):
+    """Kaynağa ulaşılamayan gün FAILED olmalı, raporlanmalı ve sonraki çalıştırmada yeniden denenmeli."""
+    html_day = (
+        '<div class="tarih">18 Kasım 2026 Tarihli ve 33434 Sayılı Resmî Gazete</div>'
+        '<div class="html-content"><div class="fihrist-item"><a href="/a.htm">Test Kararı</a></div></div>'
+    )
+    source = {"up": False}
+    transport = httpx.MockTransport(
+        lambda req: httpx.Response(200, text=html_day) if source["up"] else httpx.Response(503)
+    )
+    async with ResmiGazeteClient(max_retries=0, transport=transport) as client:
+        with ArchiveStore(tmp_path / "archive.db") as store:
+            report = await backfill_archive(client, store, "2026-11-18", "2026-11-18")
+            assert report.synced_dates == 0
+            assert len(report.errors) == 1
+            assert report.errors[0].startswith("2026-11-18: ")
+            checkpoint = store.get_checkpoint("2026-11-18")
+            assert checkpoint["status"] == "FAILED"
+            assert checkpoint["error"]
+
+            source["up"] = True
+            report = await backfill_archive(client, store, "2026-11-18", "2026-11-18")
+            assert (report.synced_dates, report.issues_saved, report.errors) == (1, 1, [])
+            assert store.get_checkpoint("2026-11-18")["status"] == "COMPLETED"
+
+
+@pytest.mark.asyncio
+async def test_backfill_keeps_saved_issue_when_mukerrer_fails(tmp_path):
+    """Mükerrer denetimi başarısızsa normal sayı kaydedilmeli, gün yine de FAILED olmalı."""
+    html_day = (
+        '<div class="tarih">18 Kasım 2026 Tarihli ve 33434 Sayılı Resmî Gazete</div>'
+        '<div class="html-content"><div class="fihrist-item"><a href="/a.htm">Test Kararı</a></div></div>'
+    )
+    transport = httpx.MockTransport(
+        lambda req: httpx.Response(503) if "mukerrer=" in str(req.url) else httpx.Response(200, text=html_day)
+    )
+    async with ResmiGazeteClient(max_retries=0, transport=transport) as client:
+        with ArchiveStore(tmp_path / "archive.db") as store:
+            report = await backfill_archive(client, store, "2026-11-18", "2026-11-18")
+            assert report.issues_saved == 1
+            assert len(report.errors) == 1
+            assert store.get_checkpoint("2026-11-18")["status"] == "FAILED"
+
+
+@pytest.mark.asyncio
+async def test_backfill_unpublished_past_day_completes_but_today_is_retried(tmp_path):
+    """Yayımlanmamış geçmiş gün tamamlanmış sayılmalı, bugün ise her seferinde yeniden denenmeli."""
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, text='<div class="html-content"></div>'))
+    today = datetime.date.today()
+    yesterday = today - datetime.timedelta(days=1)
+
+    async with ResmiGazeteClient(max_retries=0, transport=transport) as client:
+        with ArchiveStore(tmp_path / "archive.db") as store:
+            report = await backfill_archive(client, store, yesterday, today)
+            assert report.errors == []
+            assert store.get_checkpoint(yesterday.isoformat())["status"] == "COMPLETED"
+            assert store.get_checkpoint(today.isoformat())["status"] == "PENDING"
+
+            # Eski sürümün bugün için yazdığı COMPLETED kaydı da atlamaya yol açmamalı
+            store.set_checkpoint(today.isoformat(), "COMPLETED")
+            report = await backfill_archive(client, store, yesterday, today)
+            assert (report.skipped_dates, report.synced_dates) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("teblig", "tebliğ"),
+        ("TEBLİĞ", "tebliğ"),
+        ("tebliğler", "tebliğ"),
+        ("0500", "tebliğ"),
+        ("yonetmelik", "yönetmelik"),
+        ("YÖNETMELİKLER", "yönetmelik"),
+        ("cb-karar", "cb karar"),
+        ("cumhurbaskani-karari", "cb karar"),
+        ("cb-kararname", "cb kararname"),
+        ("andlaşma", "andlaşma"),
+    ],
+)
+def test_offline_category_filter_is_turkish_aware(tmp_path, value, expected):
+    """Çevrimdışı -t filtresi Türkçe kategorileri, takma adları ve resmi kodları eşleştirmeli."""
+    prefix = "YÜRÜTME VE İDARE BÖLÜMÜ / "
+    documents = {
+        "tebliğ": prefix + "TEBLİĞ",
+        "yönetmelik": prefix + "YÖNETMELİKLER",
+        "cb karar": prefix + "CUMHURBAŞKANI KARARLARI",
+        "cb kararname": prefix + "CUMHURBAŞKANLIĞI KARARNAMESİ",
+        "andlaşma": prefix + "MİLLETLERARASI ANDLAŞMA",
+    }
+    db_file = tmp_path / "archive.db"
+    with ArchiveStore(db_file) as store:
+        for baslik, kategori in documents.items():
+            item = GazetteItem(baslik=baslik, kategori=kategori, tarih="18.11.2026", sayi="33434")
+            store.upsert_document(item.to_canonical(), issue_date_iso="2026-11-18")
+
+    res = CliRunner().invoke(cli, ["search", "--offline", "-t", value, "--db", str(db_file), "-f", "json"])
+    assert res.exit_code == 0
+    assert [r["konu"] for r in json.loads(res.output)["results"]] == [expected]
 
 
 def test_archive_verify_repair_and_jsonl_export(tmp_path):

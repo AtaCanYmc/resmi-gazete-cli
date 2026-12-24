@@ -555,10 +555,17 @@ def issues(ctx, date, max_mukerrer, json_output):
             "item_count": len(g.items),
         }
         for g in found
+        if not g.error
     ]
+    # Sondaki hata kaydı, mükerrer listesinin eksik olabileceğini gösterir.
+    failure = found[-1].error if found else None
+    exit_code = 1 if failure else 0
+    if failure:
+        err_console.print(f"[bold red]Hata:[/bold red] Mükerrer sayılar denetlenemedi: {escape(failure)}")
+
     if json_output:
         click.echo(json.dumps(summary, ensure_ascii=False, indent=2))
-        return
+        ctx.exit(exit_code)
 
     if not summary:
         console.print("[yellow]Belirtilen tarihte yayımlanmış sayı bulunamadı.[/yellow]")
@@ -571,6 +578,7 @@ def issues(ctx, date, max_mukerrer, json_output):
             f"Sayı {escape(str(entry['sayi'] or '-'))}{escape(label)} "
             f"([cyan]{entry['item_count']} madde[/cyan])"
         )
+    ctx.exit(exit_code)
 
 
 @cli.command("read")
@@ -646,7 +654,7 @@ def doctor(db_path, json_output):
     console.print(f"[bold cyan]resmi-gazete-cli {__version__}[/bold cyan] — Python {report['python']}")
     for name, installed in extras.items():
         mark = "[green]✓[/green]" if installed else "[dim]—[/dim]"
-        console.print(f"  {mark} extra[{name}]")
+        console.print(f"  {mark} {escape(f'extra[{name}]')}")
     console.print(
         f"  Arşiv: {archive_status['documents_count']} belge, "
         f"bütünlük={'OK' if archive_verify['ok'] else 'HATA'}"
