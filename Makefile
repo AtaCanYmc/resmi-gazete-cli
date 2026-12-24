@@ -1,4 +1,4 @@
-.PHONY: help install test lint build clean ci serve-docs
+.PHONY: help install test lint build clean ci docs serve-docs
 
 PYTHON ?= $(shell if [ -f .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 PIP ?= $(shell if [ -f .venv/bin/pip ]; then echo .venv/bin/pip; else echo pip; fi)
@@ -23,13 +23,16 @@ build: ## Dağıtım paketlerini (sdist ve wheel) oluşturur ve twine ile doğru
 	$(PYTHON) -m twine check --strict dist/*
 
 clean: ## Geçici dosyaları, derleme çıktılarını ve önbellekleri temizler
-	rm -rf build/ dist/ *.egg-info .pytest_cache .coverage
+	rm -rf build/ dist/ _site/ *.egg-info .pytest_cache .coverage
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	find . -type f -name "*.pyc" -delete
 
 ci: lint test build ## GitHub Actions CI adımlarının tamamını yerel ortamda koşturur
 
-serve-docs: ## Dokümantasyon web arayüzünü yerel HTTP sunucusunda sunar (http://localhost:8000)
+docs: ## Tanıtım sitesini ve docs/ sayfalarını _site/ dizinine üretir
+	$(PYTHON) scripts/build_site.py
+
+serve-docs: docs ## Dokümantasyon web arayüzünü yerel HTTP sunucusunda sunar (http://localhost:8000)
 	@echo "Dokümantasyon arayüzü başlatılıyor: http://localhost:8000"
-	$(PYTHON) -m http.server --directory site 8000
+	$(PYTHON) -m http.server --directory _site 8000
 

@@ -1,150 +1,178 @@
-# CLI Kullanım Kılavuzu
+# CLI komutları
 
-[← Dokümantasyon İndeksine Dön](index.md) | [← Ana Dokümantasyon (README.md)](../README.md)
+`rgazete`, `resmi-gazete-cli` komutunun kısa adıdır. Alt komut vermeden çalıştırırsanız `daily` çalışır.
 
-`resmi-gazete-cli`, terminal ortamında Resmî Gazete sayılarını listelemek, filtrelemek ve arama yapmak üzere tasarlanmış modern bir komut satırı aracıdır.
+| Komut | Ne yapar |
+| --- | --- |
+| [`today`](#today-ve-daily) | Günün sayısını listeler |
+| [`daily`](#today-ve-daily) | Günün veya verilen tarihin sayısını listeler |
+| [`issues`](#issues) | Bir tarihteki normal ve mükerrer sayıları arar |
+| [`search`](#search) | Resmî Gazete aramasında veya yerel arşivde sorgu yapar |
+| [`read`](#read) | Bir belgenin metnini yazdırır |
+| [`download`](#download) | Belgenin aslını diske indirir |
+| `archive` | Yerel arşivi yönetir, bkz. [Yerel arşiv](archive.md) |
+| `watch` | Takip kurallarını yönetir, bkz. [Mevzuat takibi](watch.md) |
+| [`doctor`](#doctor-completion-ve-tui) | Kurulumu ve arşivi denetler |
+| [`completion`](#doctor-completion-ve-tui) | Kabuk tamamlama satırını üretir |
+| [`tui`](#doctor-completion-ve-tui) | Arşiv için tam ekran arayüz açar |
 
----
+Her komut `--help` kabul eder. Tarihler `GG.AA.YYYY`, `GG/AA/YYYY` veya `YYYY-MM-DD` biçiminde yazılabilir.
 
-## İçindekiler
+## today ve daily
 
-- [Komut Hiyerarşisi](#komut-hiyerarşisi)
-- [resmi-gazete-cli daily](#resmi-gazete-cli-daily)
-  - [Parametreler ve Seçenekler](#daily-parametreler)
-  - [Kullanım Örnekleri](#daily-örnekler)
-- [resmi-gazete-cli search](#resmi-gazete-cli-search)
-  - [Parametreler ve Seçenekler](#search-parametreler)
-  - [Mevzuat Türü Kısayolları](#mevzuat-türü-kısayolları)
-  - [Formatlama Seçenekleri](#formatlama-seçenekleri)
-  - [Kullanım Örnekleri](#search-örnekler)
-- [Çıkış Kodları (Exit Codes)](#çıkış-kodları)
-
----
-
-## Komut Hiyerarşisi
-
-```text
-resmi-gazete-cli [GLOBAL SEÇENEKLER] KOMUT [ARGÜMANLAR]
-├── daily    Belirli bir günün Resmî Gazete içeriğini listeler
-└── search   Resmî Gazete arşivinde anahtar kelime ve mevzuat türüyle arama yapar
-```
-
-Global Seçenekler:
-- `--help`: Yardım iletisini ve kullanılabilir komutları yazdırır.
-
----
-
-## resmi-gazete-cli daily
-
-`daily` komutu, belirtilen tarihe ait Resmî Gazete içeriğini çeker; ana bölümler (Yürütme ve İdare, Yargı, İlân) ve alt kategoriler bazında yapılandırılmış olarak listeler.
-
-### Daily Parametreler
-
-| Seçenek | Kısa | Tip | Varsayılan | Açıklama |
-| --- | --- | --- | --- | --- |
-| `--date` | `-d` | Metin (`GG.AA.YYYY`) | Bugün | Listelenecek gazete tarihi. |
-| `--mukerrer` | `-m` | Bayrak (Boolean) | `False` | Mükerrer sayıyı sorgular. |
-| `--category` | `-c` | Metin | Yok | Belirli bir kategori adına göre yerel filtreleme yapar. |
-| `--json-output` | `-j` | Bayrak (Boolean) | `False` | Çıktıyı insan okunabilir tablo yerine ham JSON formatında üretir. |
-| `--help` | | Bayrak | | Komut yardım iletisini gösterir. |
-
-### Daily Örnekler
-
-Bugünün gazetesini renkli terminal panelleriyle görüntüleme:
 ```bash
-resmi-gazete-cli daily
+rgazete today
+rgazete today -c "Yönetmelik"
+rgazete daily -d 17.11.2026
+rgazete daily -d 2026-10-27 -m 1 --json-output
 ```
 
-Tarihsel bir sayıyı çekme:
-```bash
-resmi-gazete-cli daily -d 15.11.2024
-```
-
-Mükerrer sayıyı görüntüleme:
-```bash
-resmi-gazete-cli daily -d 15.11.2024 -m
-```
-
-Yalnızca belirli bir kategoriye (örneğin Yargı veya Tebliğ) ait maddeleri listeleme:
-```bash
-resmi-gazete-cli daily -c "YARGI"
-```
-
-Çıktıyı JSON olarak alıp `jq` aracına aktarma:
-```bash
-resmi-gazete-cli daily --json-output | jq '.categories[].items[] | .title'
-```
-
----
-
-## resmi-gazete-cli search
-
-`search` komutu, `resmigazete.gov.tr/Home/Filter` uç noktası üzerinden DataTables arama sorguları yürütür. Arama sonuçları sayfalama, tarih filtresi ve mevzuat türü filtreleriyle daraltılabilir.
-
-### Search Parametreler
-
-| Seçenek | Kısa | Tip | Varsayılan | Açıklama |
-| --- | --- | --- | --- | --- |
-| `--kelime` | `-k` | Metin | `""` | Aranacak kelime veya tam ifade öbeği. |
-| `--baslangic` | `-b` | Metin (`GG.AA.YYYY` veya `YYYY-MM-DD`) | Yok | Arama aralığı başlangıç tarihi. |
-| `--bitis` | `-e` | Metin (`GG.AA.YYYY` veya `YYYY-MM-DD`) | Yok | Arama aralığı bitiş tarihi. |
-| `--sayi` | `-s` | Metin | Yok | Resmî Gazete sayısı filtresi (ör. `32723`). |
-| `--mevzuat-no` | `-n` | Metin | Yok | Kanun / Karar / Yönetmelik numarası (ör. `7524`). |
-| `--mevzuat-turu`| `-t` | Metin | Yok | Mevzuat türü kodu veya kısayol adı. |
-| `--mukerrer` | `-m` | Metin (`1`/`0`) | Yok | `1` mükerrer sayılar, `0` normal sayılar. |
-| `--page` | `-p` | Tamsayı | `1` | Görüntülenecek sayfa numarası (1 tabanlı). |
-| `--page-size` | `-l` | Tamsayı | `10` | Sayfa başına sonuç adedi (1 ile 100 arası). |
-| `--format` | `-f` | Seçim (`table`, `json`, `md`) | `table` | Terminal çıktı biçimi. |
-
-### Mevzuat Türü Kısayolları
-
-`--mevzuat-turu` parametresine sayısal kod yerine aşağıdaki okunabilir kısayollar verilebilir:
-
-| Kısayol | Sistem Kodu | Karşılık Gelen Mevzuat Türü |
+| Seçenek | Kısa | Açıklama |
 | --- | --- | --- |
-| `kanun` | `1` | Kanunlar |
-| `cb-karar` | `3` | Cumhurbaşkanı Kararları |
-| `yonetmelik` | `4` | Yönetmelikler |
-| `teblig` | `5` | Tebliğler |
-| `aym` | `7` | Anayasa Mahkemesi Kararları |
-| `danistay` | `8` | Danıştay Kararları |
-| `yargitay` | `9` | Yargıtay Kararları |
+| `--date` | `-d` | Gazete tarihi. Verilmezse güncel sayı. Yalnızca `daily`. |
+| `--mukerrer` | `-m` | Mükerrer numarası (`1`, `2`). `--date` ile birlikte kullanılır. Yalnızca `daily`. |
+| `--category` | `-c` | Bölüm, kategori veya başlıkta geçen metin. |
+| `--json-output` | `-j` | Tablo yerine JSON yazar. |
 
-### Formatlama Seçenekleri
+`-c` büyük küçük harfe duyarlı değildir ve Türkçe `İ/i`, `I/ı` ayrımını gözetir. Şapkalı harfleri dönüştürmez: ilân bölümü için `"İlan"` değil `"İlân"` yazın.
 
-- **`table`**: Terminalde renkli, sütun hizalı Rich tablosu çizer. Etkileşimli terminal kullanımı için uygundur.
-- **`json`**: Sonuçları tam meta verisiyle birlikte JSON dizisi olarak basar. Otomasyon betikleri ve boru hatları (`pipeline`) için uygundur.
-- **`md`**: Markdown tablosu üretir. Dokümantasyon ve rapor dosyalarına doğrudan yönlendirilebilir.
+Başlıkları `jq` ile almak:
 
-### Search Örnekler
-
-Anahtar kelime araması (varsayılan tablo çıktısı):
 ```bash
-resmi-gazete-cli search -k "yapay zeka"
+rgazete today -j | jq -r '.items[].baslik'
 ```
 
-Tarih aralığı ve mevzuat türü filtresiyle arama:
-```bash
-resmi-gazete-cli search -k "enflasyon" -b 01.01.2024 -e 31.12.2024 -t teblig
+JSON çıktısının alanları:
+
+```json
+{
+  "tarih": "24 Aralık 2026",
+  "sayi": "33470",
+  "mukerrer": false,
+  "mukerrer_no": null,
+  "status": "SUCCESS",
+  "total_count": 1,
+  "items": [
+    {
+      "tarih": "24 Aralık 2026",
+      "sayi": "33470",
+      "bolum": "YÜRÜTME VE İDARE BÖLÜMÜ",
+      "alt_kategori": "YÖNETMELİKLER",
+      "kategori": "YÜRÜTME VE İDARE BÖLÜMÜ / YÖNETMELİKLER",
+      "baslik": "Planlı Alanlar İmar Yönetmeliğinde Değişiklik Yapılmasına Dair Yönetmelik",
+      "link": "https://www.resmigazete.gov.tr/eskiler/2026/12/20261224-2.htm"
+    }
+  ]
+}
 ```
 
-Kanun numarası ile sorgu ve Markdown çıktısını dosyaya yazma:
+## issues
+
 ```bash
-resmi-gazete-cli search -n "7524" -f md > vergi_kanunu.md
+rgazete issues -d 24.12.2026
+rgazete issues -d 24.12.2026 --max-mukerrer 2 --json-output
 ```
 
-Sonuçları 2. sayfadan 25 kayıt olacak şekilde JSON olarak alma:
-```bash
-resmi-gazete-cli search -k "enerji" -p 2 -l 25 -f json > enerji_sayfa2.json
-```
-
----
-
-## Çıkış Kodları
-
-`resmi-gazete-cli`, kabuk otomasyonlarında güvenilir durum denetimi sağlamak için standart POSIX çıkış kodlarını kullanır:
-
-| Çıkış Kodu | Durum | Anlamı |
+| Seçenek | Kısa | Açıklama |
 | --- | --- | --- |
-| `0` | Başarılı | İstek tamamlandı ve sonuçlar üretildi. |
-| `1` | Hata | Ağ hatası, HTTP durum kodu (4xx/5xx), HTML ayrıştırma hatası veya geçersiz parametre girişi. |
+| `--date` | `-d` | Zorunlu. Aranacak tarih. |
+| `--max-mukerrer` | | Denenecek en yüksek mükerrer numarası. Varsayılan `5`. |
+| `--json-output` | `-j` | Sayı özetlerini JSON olarak yazar. |
+
+Çıktıyı yorumlamadan önce [bilinen sınırlara](troubleshooting.md#issues-aynı-sayıyı-birden-çok-kez-listeliyor) bakın.
+
+## search
+
+```bash
+rgazete search -k "vergi" -t teblig -b 01.11.2026 -e 15.11.2026
+rgazete search -s 33434
+rgazete search -k "enerji" -p 2 -l 25 -f json > enerji.json
+rgazete search -k "yapay zeka" -f md > yapay-zeka.md
+```
+
+| Seçenek | Kısa | Açıklama |
+| --- | --- | --- |
+| `--kelime` | `-k` | Aranacak kelime veya ifade. |
+| `--baslangic` | `-b` | Başlangıç tarihi. |
+| `--bitis` | `-e` | Bitiş tarihi. |
+| `--sayi` | `-s` | Resmî Gazete sayısı. |
+| `--mevzuat-no` | `-n` | Kanun veya karar numarası. |
+| `--mevzuat-turu` | `-t` | Tür kısayolu veya kodu, aşağıdaki tabloya bakın. |
+| `--mukerrer` | `-m` | `hayir`, `evet` veya mükerrer numarası `1` ile `5` arası. |
+| `--page` | `-p` | Sayfa. Varsayılan `1`. |
+| `--page-size` | `-l` | Sayfa başına sonuç, `1` ile `100` arası. Varsayılan `10`. |
+| `--format` | `-f` | `table`, `json` veya `md`. Varsayılan `table`. |
+| `--offline` | | Resmî Gazete yerine [yerel arşivde](archive.md#çevrimdışı-arama) arar. |
+| `--db` | | `--offline` için arşiv dosyası. |
+
+Arama sonucundaki `url` çoğunlukla ilgili günün fihristini gösterir. Belgenin kendi bağlantısını almak için o tarihi `daily -d` ile listeleyin.
+
+### Mevzuat türü kısayolları
+
+Türkçe karakterli ve büyük harfli yazımlar da kabul edilir; `TEBLİĞ` ile `teblig` aynıdır. Listede olmayan bir değer, kod olarak doğrudan sunucuya gönderilir.
+
+| Kısayol | Kod |
+| --- | --- |
+| `kanun`, `kanunlar` | `0010` |
+| `anayasa` | `0010.02` |
+| `kararname`, `cb-kararname` | `0010.03` |
+| `cb-karar`, `cumhurbaskani-karari` | `0010.04` |
+| `atama` | `0280` |
+| `yonetmelik`, `yonetmelikler` | `0450.01` |
+| `genelge`, `genelgeler` | `0490` |
+| `teblig`, `tebligler` | `0500` |
+| `aym`, `anayasa-mahkemesi` | `0540` |
+| `yargitay` | `0550` |
+| `danistay` | `0560` |
+| `sayistay` | `0610` |
+
+## read
+
+```bash
+rgazete read "https://www.resmigazete.gov.tr/eskiler/2026/12/20261224-2.htm"
+rgazete read "https://www.resmigazete.gov.tr/eskiler/2026/12/20261224-2.htm" --json-output
+```
+
+HTML belgelerde karakter kodlaması otomatik bulunur; eski sayfalardaki `windows-1254` metinler bozulmadan okunur. PDF metni için `pdf` eki gerekir. Ek kurulu değilse komut metin yerine bir yönlendirme yazar ve `0` ile çıkar.
+
+JSON çıktısı `provenance` alanında kaynak adresi, indirme zamanını ve belgenin SHA-256 özetini de verir.
+
+## download
+
+```bash
+rgazete download "https://www.resmigazete.gov.tr/eskiler/2026/12/20261224-19.pdf" -o belgeler
+```
+
+| Seçenek | Kısa | Açıklama |
+| --- | --- | --- |
+| `--output-dir` | `-o` | Hedef dizin, yoksa oluşturulur. Varsayılan: bulunduğunuz dizin. |
+| `--filename` | | Dosya adı. Verilmezse adresten türetilir. Aynı adlı dosyanın üzerine yazılır. |
+
+## doctor, completion ve tui
+
+```bash
+rgazete doctor --json-output
+rgazete completion zsh
+rgazete tui
+```
+
+`tui`, [yerel arşivdeki](archive.md) belgelerde yazdıkça arama yapar; önce arşivi doldurun. `tui` eki gerekir, çıkmak için `q` tuşuna basın.
+
+## Çıkış kodları
+
+| Kod | Anlamı |
+| --- | --- |
+| `0` | Komut tamamlandı. Sonuç bulunamaması da `0` döner. |
+| `1` | Ağ, kaynak, doğrulama veya eksik bağımlılık hatası. |
+| `2` | Geçersiz seçenek veya eksik argüman. |
+
+Hata iletileri `stderr` akışına yazılır. `--json-output` veya `-f json` kullandığınızda hata da `stdout` üzerinde JSON olarak gelir:
+
+```json
+{
+  "error": "Belirtilen tarihte (2026-01-01) yayımlanmış Resmi Gazete sayısı bulunamadı.",
+  "status": "NOT_PUBLISHED"
+}
+```
+
+`status` değerleri [SDK sayfasında](sdk.md#hata-yönetimi) açıklanır.

@@ -3,7 +3,7 @@
         <title id="mcp-sequence-title">Resmi Gazete MCP Sunucu İletişim Akışı</title>
         <desc id="mcp-sequence-desc">Kullanıcı isteğinin LLM istemcisi üzerinden resmi-gazete-mcp stdio sunucusuna, oradan resmigazete.gov.tr portalına ve özet yanıt olarak kullanıcıya dönüşünü gösterir.</desc>
         <defs>
-      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      <style>
       #mcp-sequence-root { --color-paper:  #f8fafc;
       --color-ink:    #0f172a;
       --color-muted:  #475569;
@@ -58,7 +58,7 @@
         <!-- 3: resmi-gazete-mcp -> resmigazete.gov.tr (y=228) -->
         <line x1="604" y1="228" x2="836" y2="228" stroke="#0369a1" stroke-width="1.2" marker-end="url(#mcp-sequence-arrow-link)"/>
         <rect x="656" y="204" width="128" height="12" rx="2" fill="#f8fafc"/>
-        <text x="720" y="213" fill="#0369a1" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">3. HTTP GET /ESKİLER</text>
+        <text x="720" y="213" fill="#0369a1" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">3. GÜNÜN FİHRİSTİ</text>
 
         <!-- 4: resmigazete.gov.tr --> resmi-gazete-mcp (y=272) -->
         <line x1="836" y1="272" x2="604" y2="272" stroke="#0369a1" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#mcp-sequence-arrow-link)"/>
@@ -68,7 +68,7 @@
         <!-- 5: resmi-gazete-mcp --> LLM İstemcisi (y=316) -->
         <line x1="596" y1="316" x2="364" y2="316" stroke="#475569" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#mcp-sequence-arrow)"/>
         <rect x="408" y="292" width="144" height="12" rx="2" fill="#f8fafc"/>
-        <text x="480" y="301" fill="#64748b" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">5. JSON(DAILYGAZETTE)</text>
+        <text x="480" y="301" fill="#64748b" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">5. MADDELER VE BAĞLANTILAR</text>
 
         <!-- 6: LLM İstemcisi -> resmi-gazete-mcp (y=360) -->
         <line x1="364" y1="360" x2="596" y2="360" stroke="#475569" stroke-width="1.2" marker-end="url(#mcp-sequence-arrow)"/>
@@ -78,7 +78,7 @@
         <!-- 7: resmi-gazete-mcp -> resmigazete.gov.tr (y=404) -->
         <line x1="604" y1="404" x2="836" y2="404" stroke="#0369a1" stroke-width="1.2" marker-end="url(#mcp-sequence-arrow-link)"/>
         <rect x="644" y="380" width="152" height="12" rx="2" fill="#f8fafc"/>
-        <text x="720" y="389" fill="#0369a1" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">7. HTTP GET (WIN-1254)</text>
+        <text x="720" y="389" fill="#0369a1" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">7. BELGE İSTEĞİ</text>
 
         <!-- 8: resmigazete.gov.tr --> resmi-gazete-mcp (y=448) -->
         <line x1="836" y1="448" x2="604" y2="448" stroke="#0369a1" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#mcp-sequence-arrow-link)"/>

@@ -2,11 +2,11 @@
 
 ## Project
 
-`resmi-gazete-cli`: async Python SDK + Click/Rich CLI + FastMCP stdio server scraping T.C. Resmi Gazete (`resmigazete.gov.tr`). Single package `resmi_gazete_cli` (no monorepo). Python >=3.10, Pydantic v2, httpx, hatchling. Repo prose/docs/docstrings are in **Turkish**; git messages use English **Conventional Commits**. Current version `0.1.2`, managed by release-please.
+`resmi-gazete-cli`: async Python SDK + Click/Rich CLI + FastMCP stdio server scraping T.C. Resmi Gazete (`resmigazete.gov.tr`). Single package `resmi_gazete_cli` (no monorepo). Python >=3.10, Pydantic v2, httpx, hatchling. Repo prose/docs/docstrings are in **Turkish**; git messages use English **Conventional Commits**. Version is managed by release-please.
 
 ## Setup
 
-- Use repo-local `.venv`; the Makefile auto-prefers `.venv/bin/python`. `make install` (`pip install -e .` + `flake8 pytest pytest-asyncio`; CONTRIBUTING also suggests `python3 -m venv .venv` first).
+- Use repo-local `.venv`; the Makefile auto-prefers `.venv/bin/python`. `make install` (`pip install -e ".[mcp,dev]"`; create `.venv` first with `python3 -m venv .venv`).
 - Fully offline test suite: no network, services, env vars, or `.env` needed; HTTP is mocked; no fixture files.
 
 ## Commands
@@ -16,14 +16,15 @@
 - `make test` (`pytest -v`); pytest-asyncio `asyncio_mode=auto`, `testpaths=["tests"]`, `pythonpath=["."]`. CI runs plain `pytest` on Python 3.10–3.12.
 - Single test: `.venv/bin/python -m pytest tests/test_cli.py::test_cli_version -v` or `-k <name>`.
 - `make build`: `python -m build` + `twine check --strict dist/*` (needs `build`, `twine`).
-- `make serve-docs` serves static `site/`, not `docs/`. `docs/` markdown (`index.md`, `cli.md`, `mcp.md`, `sdk.md`) is separate; Pages deploys `site/`.
+- `make docs` runs `scripts/build_site.py`: copies `site/` and renders `docs/*.md` into `_site/` (gitignored). `make serve-docs` builds and serves it; Pages deploys `_site/`. New docs pages must be added to `PAGES` in the script. The build fails on broken internal links.
 
 ## Architecture
 
 - `resmi_gazete_cli/scraper/` core: `client.py` `ResmiGazeteClient`, `models.py` Pydantic models (`GazetteItem`, `DailyGazette`, `SearchCriteria`, `SearchResultItem`, `SearchResponse`, `GazetteDocument`), `parser.py` `parse_gazette_html`, `security.py` SSRF/size guards. `cli/main.py` `cli` Click group. `mcp/server.py` FastMCP. CLI/MCP are thin wrappers over `ResmiGazeteClient`. `resmi_gazete_cli/__init__.py` re-exports SDK names + `__version__`.
-- Entry points: `resmi-gazete-cli` -> `cli.main:cli`; `resmi-gazete-mcp` -> `mcp.server:main` (or `python -m resmi_gazete_cli.mcp.server`). Bare `resmi-gazete-cli` invokes `daily`. MCP server name `Resmi Gazete MCP Sunucusu`, tools `get_todays_gazette`, `get_gazette_by_date`, `search_gazette`, `get_document_content`. `mcp` lib compat shim: `mcp.server.mcpserver.MCPServer` else `mcp.server.fastmcp.FastMCP` (declared dep `mcp[cli]>=0.5.0`).
-- `ResmiGazeteClient` is **not** an async context manager (README/docs show `async with`, which raises `TypeError`). Instantiate plainly `ResmiGazeteClient(timeout=30, verify=True, max_response_size=MAX_RESPONSE_SIZE)`; no close; each call opens its own `httpx.AsyncClient`. `BASE_URL=https://resmigazete.gov.tr`, `FILTER_ENDPOINT=.../Home/Filter`, `get_gazette_by_date` -> `/fihrist?tarih=...&mukerrer=...`, search -> DataTables POST JSON.
-- Errors are in-band, not raised: check `.error` on `DailyGazette`/`SearchResponse`/`GazetteDocument`; PDF links return `content_type=application/pdf` guidance, no extracted text. CLI prints errors and **exits 0** on scraper errors (docs/cli.md claims exit 1; code wins).
+- Also `storage/` (SQLite archive, FTS5), `watch/` (rules, notifiers, feeds, scheduler), `tui/` (Textual).
+- Entry points: `resmi-gazete-cli` and `rgazete` -> `cli.main:cli`; `resmi-gazete-mcp` -> `mcp.server:main` (or `python -m resmi_gazete_cli.mcp.server`). Bare `resmi-gazete-cli` invokes `daily`. MCP server name `Resmi Gazete MCP Sunucusu`, tools `get_todays_gazette`, `get_gazette_by_date`, `search_gazette`, `get_document_content`, `list_gazette_issues`, `get_archive_status`. `mcp` lib compat shim: `mcp.server.mcpserver.MCPServer` else `mcp.server.fastmcp.FastMCP` (`mcp` extra, not a core dependency).
+- `ResmiGazeteClient` is an async context manager sharing one connection pool; used without `async with`, each call opens its own `httpx.AsyncClient`. `BASE_URL=https://resmigazete.gov.tr`, `FILTER_ENDPOINT=.../Home/Filter`, `get_gazette_by_date` -> `/fihrist?tarih=...&mukerrer=...`, search -> DataTables POST JSON.
+- Errors are in-band, not raised: check `.error` on `DailyGazette`/`SearchResponse`/`GazetteDocument`; PDF text needs the `pdf` extra; without it `icerik` holds install guidance. CLI exits 1 on scraper errors, 2 on usage errors.
 - Dates accept `GG.AA.YYYY`, `GG/AA/YYYY`, `YYYY-MM-DD`, `datetime.date`; `normalize_iso_date`, `to_tr_date_format`, `safe_iso_date`. Turkish case folding `tr_lower` (İ->i, I->ı). `MEVZUAT_ALIASES` / `MUKERRER_ALIASES` map names to codes (`kanun=0010`, `teblig=0500`, `yonetmelik=0450.01`, `cb-karar=0010.04`, `aym=0540`, `HAYIR/EVET/EVET2`, ...). `SearchCriteria` field names are Turkish (`kelime`, `baslangic_tarihi`, `mevzuat_turu`, `page_size<=100`). CLI `daily -d/-m/-c/-j`, `search -f table|json|md`.
 - Parser expects Resmi Gazete markup: `div.tarih`, `div.html-content`, `div.html-title`, `div.html-subtitle`, `div.fihrist-item`, Turkish `18 Kasım 2026 Tarihli ve 33434 Sayılı`, mukerrer; `clean_item_title`. Document text extraction uses **windows-1254** encoding for old Turkish HTM.
 
