@@ -1,4 +1,5 @@
 import datetime
+import re
 import unicodedata
 from typing import Optional, Union
 
@@ -39,6 +40,11 @@ MEVZUAT_CATEGORY_STEMS = {
     "0560": "danistay",
     "0610": "sayistay",
 }
+
+_TR_MONTHS = (
+    "ocak", "subat", "mart", "nisan", "mayis", "haziran",
+    "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik",
+)
 
 MUKERRER_ALIASES = {
     "hayir": "HAYIR",
@@ -125,6 +131,18 @@ def to_tr_date_format(target_date: Optional[Union[str, datetime.date, datetime.d
     if not iso:
         return ""
     return datetime.date.fromisoformat(iso).strftime("%d.%m.%Y")
+
+
+def parse_tr_long_date(text: Optional[str]) -> Optional[datetime.date]:
+    """'18 Kasım 2026' biçimindeki tarihi çözer; tanınmayan biçimde None döner."""
+    match = re.fullmatch(r"(\d{1,2})\s+(\w+)\s+(\d{4})", (text or "").strip())
+    if not match:
+        return None
+    day, month, year = match.groups()
+    try:
+        return datetime.date(int(year), _TR_MONTHS.index(_tr_ascii_key(month)) + 1, int(day))
+    except ValueError:
+        return None
 
 
 def validate_date_range(start_iso: str, end_iso: str) -> None:

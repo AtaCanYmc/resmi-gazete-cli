@@ -33,6 +33,7 @@ from .models import (
 )
 from .normalization import (
     normalize_iso_date,
+    parse_tr_long_date,
     safe_iso_date,
     to_tr_date_format,
     validate_date_range,
@@ -488,7 +489,12 @@ class ResmiGazeteClient:
 
         gazette = await self._fetch_and_parse(url)
 
-        if not gazette.error and not gazette.items and not gazette.tarih:
+        # Kaynak, yayımlanmamış bir tarih için en son sayıyı döndürebilir.
+        published = parse_tr_long_date(gazette.tarih)
+        wrong_date = published is not None and published.isoformat() != iso_date
+        is_empty = not gazette.items and not gazette.tarih
+
+        if not gazette.error and (is_empty or wrong_date):
             return DailyGazette(
                 status=FetchStatus.NOT_PUBLISHED,
                 error=f"Belirtilen tarihte ({iso_date}) yayımlanmış Resmi Gazete sayısı bulunamadı.",

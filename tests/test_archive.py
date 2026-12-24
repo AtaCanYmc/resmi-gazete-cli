@@ -100,7 +100,7 @@ def test_archive_snapshots_and_turkish_fts5_search(tmp_path):
 async def test_backfill_archive_with_checkpoint_resume(tmp_path):
     """Tarih aralığı backfill ve checkpoint üzerinden kaldığı yerden devam etme (DATA-03, DATA-04)."""
     html_day = (
-        '<div class="tarih">18 Kasım 2026 Tarihli ve 33434 Sayılı Resmî Gazete</div>'
+        '<div class="tarih">{day} Kasım 2026 Tarihli ve 33434 Sayılı Resmî Gazete</div>'
         '<div class="html-content"><div class="fihrist-item"><a href="/a.htm">Test Kararı</a></div></div>'
     )
     calls = {"count": 0}
@@ -109,7 +109,7 @@ async def test_backfill_archive_with_checkpoint_resume(tmp_path):
         calls["count"] += 1
         if "mukerrer=" in str(req.url):
             return httpx.Response(404)
-        return httpx.Response(200, text=html_day)
+        return httpx.Response(200, text=html_day.format(day=req.url.params["tarih"][-2:]))
 
     transport = httpx.MockTransport(handler)
     db_file = tmp_path / "archive.db"
@@ -228,6 +228,21 @@ def test_offline_category_filter_is_turkish_aware(tmp_path, value, expected):
     res = CliRunner().invoke(cli, ["search", "--offline", "-t", value, "--db", str(db_file), "-f", "json"])
     assert res.exit_code == 0
     assert [r["konu"] for r in json.loads(res.output)["results"]] == [expected]
+
+
+@pytest.mark.asyncio
+async def test_backfill_does_not_archive_issue_of_another_date(tmp_path):
+    """Kaynak istenen gün yerine başka günün sayısını döndürürse arşive hiçbir belge yazılmamalı."""
+    html_day = (
+        '<div class="tarih">18 Kasım 2026 Tarihli ve 33434 Sayılı Resmî Gazete</div>'
+        '<div class="html-content"><div class="fihrist-item"><a href="/a.htm">Test Kararı</a></div></div>'
+    )
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, text=html_day))
+    async with ResmiGazeteClient(max_retries=0, transport=transport) as client:
+        with ArchiveStore(tmp_path / "archive.db") as store:
+            report = await backfill_archive(client, store, "2026-11-19", "2026-11-19")
+            assert (report.issues_saved, report.errors) == (0, [])
+            assert store.get_status()["documents_count"] == 0
 
 
 def test_archive_verify_repair_and_jsonl_export(tmp_path):
